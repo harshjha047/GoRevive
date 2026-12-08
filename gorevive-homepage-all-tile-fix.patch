@@ -1,0 +1,22 @@
+diff -ru a/src/components/module/Home/Pages/CategoriesSection.jsx b/src/components/module/Home/Pages/CategoriesSection.jsx
+--- a/src/components/module/Home/Pages/CategoriesSection.jsx	2026-11-30 17:01:47.863160592 +0530
++++ b/src/components/module/Home/Pages/CategoriesSection.jsx	2026-11-30 17:01:47.865100712 +0530
+@@ -13,7 +13,7 @@
+ export function AllTile({ href, label, onClick, expanded }) {
+   const inner = (
+     <>
+-      <span className={`${TILE} flex items-center justify-center`}>
++      <span className={`${TILE} flex w-full items-center justify-center`}>
+         <svg aria-hidden="true" width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="#111827" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+           {expanded ? (
+             <path d="M6 15l6-6 6 6" />
+@@ -30,7 +30,8 @@
+       <span className="text-center text-[15px] font-medium text-[#111827]">{label}</span>
+     </>
+   );
+-  const className = "group flex flex-col gap-2.5 rounded-[22px] outline-none focus-visible:ring-2 focus-visible:ring-g500";
++  // w-full: a <button> does not stretch to its grid cell by default.
++  const className = "group flex w-full flex-col gap-2.5 rounded-[22px] text-left outline-none focus-visible:ring-2 focus-visible:ring-g500";
+   return onClick ? (
+     <button type="button" onClick={onClick} aria-expanded={expanded} className={className}>
+       {inner}

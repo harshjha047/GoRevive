@@ -1,55 +1,102 @@
 "use client";
 
-import React from 'react';
-import Link from 'next/link';
-import { useDashboard } from '@/components/utils/Context/DashboardContext';
-import CatogeryImage from '@/components/utils/UI/CatogeryImage';
+import { useMemo } from "react";
+import Link from "next/link";
+import { useDashboard } from "@/components/utils/Context/DashboardContext";
+import SmartImage from "@/components/utils/UI/SmartImage";
+import { PopoutProductRow } from "../Components/PopoutProductCard";
+import { categoryImage, onePerGroup } from "../Services/homePicks";
 
-const CategoriesSection = () => {
-    const { uniqueCategories } = useDashboard();
+const TILE = "aspect-square rounded-[22px] bg-gradient-to-br from-[#F8F9FB] to-[#E9ECF1]";
+const MAX_TILES = 6;
 
-    // console.log(uniqueCategories);
+export function AllTile({ href, label, onClick, expanded }) {
+  const inner = (
+    <>
+      <span className={`${TILE} flex w-full items-center justify-center`}>
+        <svg aria-hidden="true" width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="#111827" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+          {expanded ? (
+            <path d="M6 15l6-6 6 6" />
+          ) : (
+            <>
+              <rect x="4" y="4" width="6" height="6" rx="1.5" />
+              <rect x="14" y="4" width="6" height="6" rx="1.5" />
+              <rect x="4" y="14" width="6" height="6" rx="1.5" />
+              <rect x="14" y="14" width="6" height="6" rx="1.5" />
+            </>
+          )}
+        </svg>
+      </span>
+      <span className="text-center text-[15px] font-medium text-[#111827]">{label}</span>
+    </>
+  );
+  // w-full: a <button> does not stretch to its grid cell by default.
+  const className = "group flex w-full flex-col gap-2.5 rounded-[22px] text-left outline-none focus-visible:ring-2 focus-visible:ring-g500";
+  return onClick ? (
+    <button type="button" onClick={onClick} aria-expanded={expanded} className={className}>
+      {inner}
+    </button>
+  ) : (
+    <Link href={href} className={className}>
+      {inner}
+    </Link>
+  );
+}
 
-    return (
-        <section id="categories" className="py-16 bg-[#F7FAF8]">
-            <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-                
-                <div className="text-center mb-12 md:mb-16">
-                    <h2 className="text-[12px] font-bold text-[#1B5E3B] uppercase tracking-[0.2em] mb-3">
-                        Discover by Category
-                    </h2>
-                </div>
-                
-                <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-6">
-                    {uniqueCategories.slice(0, 12).map((category, index) => (
-                        <Link 
-                            href={`/products?category=${encodeURIComponent(category)}`} 
-                            key={index} 
-                            className="bg-white p-6 rounded-md shadow-sm hover:shadow-md transition-shadow flex flex-col items-center justify-center text-center group"
-                        >
-                            <div className="w-14 h-14 bg-blue-50 text-[#0B2136] flex items-center justify-center mb-4 group-hover:bg-[#0B2136] group-hover:text-white transition-colors rounded-full">
-                                <CatogeryImage type={category?.toLowerCase()} className="w-full h-full" />
-                            </div>
-                            <span className="font-semibold text-gray-900">{category}</span>
-                        </Link>
-                    ))}
-                </div>
+export default function CategoriesSection() {
+  const { productData, uniqueCategories, isLoading } = useDashboard();
 
-                <div className="mt-10 text-center">
-                    <Link
-                        href="/products"
-                        className="inline-flex items-center justify-center gap-2 text-[14px] font-bold text-[#1B5E3B] hover:text-[#2E8B57] transition-colors group"
-                    >
-                        View Complete Inventory
-                        <svg className="w-4 h-4 transform group-hover:translate-x-1 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3" />
-                        </svg>
-                    </Link>
-                </div>
+  const tiles = useMemo(
+    () => uniqueCategories.slice(0, MAX_TILES).map((c) => ({ name: c, image: categoryImage(productData, c) })),
+    [productData, uniqueCategories]
+  );
+  const picks = useMemo(
+    () => onePerGroup(productData, uniqueCategories, "category", 4).map(({ key, product }) => ({ product, tag: key })),
+    [productData, uniqueCategories]
+  );
 
-            </div>
-        </section>
-    );
-};
+  if (!isLoading && tiles.length === 0) return null;
 
-export default CategoriesSection;
+  return (
+    <section id="categories" aria-labelledby="categories-heading" className="scroll-mt-24 bg-white px-4 py-12 sm:px-6 lg:px-16 lg:py-14">
+      <div className="mx-auto max-w-[1312px]">
+        <h2 id="categories-heading" className="mb-6 font-display text-2xl font-bold text-[#111827] lg:text-[26px]">
+          Shop by category
+        </h2>
+
+        <ul className="grid grid-cols-3 gap-4 sm:grid-cols-4 lg:grid-cols-7 lg:gap-6">
+          {(isLoading && tiles.length === 0 ? Array.from({ length: 6 }, () => null) : tiles).map((tile, i) =>
+            tile ? (
+              <li key={tile.name}>
+                <Link
+                  href={`/products?category=${encodeURIComponent(tile.name)}`}
+                  className="group flex flex-col gap-2.5 rounded-[22px] outline-none focus-visible:ring-2 focus-visible:ring-g500"
+                >
+                  <span className={`${TILE} relative flex items-center justify-center overflow-hidden`}>
+                    {tile.image ? (
+                      <span className="relative block h-[68%] w-[68%]">
+                        <SmartImage src={tile.image} alt="" fill sizes="(min-width: 1024px) 120px, 25vw" className="object-contain mix-blend-multiply transition-transform duration-300 group-hover:scale-105" />
+                      </span>
+                    ) : null}
+                  </span>
+                  <span className="text-center text-[15px] font-medium text-[#111827]">{tile.name}</span>
+                </Link>
+              </li>
+            ) : (
+              <li key={i} aria-hidden="true">
+                <span className={`${TILE} block animate-pulse`} />
+              </li>
+            )
+          )}
+          <li>
+            <AllTile href="/products" label="All products" />
+          </li>
+        </ul>
+
+        <div className="mt-10">
+          <PopoutProductRow items={picks} isLoading={isLoading && picks.length === 0} label="A pick from each category" />
+        </div>
+      </div>
+    </section>
+  );
+}

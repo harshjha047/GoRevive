@@ -1,57 +1,66 @@
 "use client";
 
-import React from 'react';
-import Link from 'next/link';
-import { useDashboard } from '@/components/utils/Context/DashboardContext'; 
-import BrandImage from '@/components/utils/UI/BrandImage';
+import { useMemo, useState } from "react";
+import Link from "next/link";
+import { useDashboard } from "@/components/utils/Context/DashboardContext";
+import BrandImage from "@/components/utils/UI/BrandImage";
+import { PopoutProductRow } from "../Components/PopoutProductCard";
+import { onePerGroup } from "../Services/homePicks";
+import { AllTile } from "./CategoriesSection";
 
-const BrandsSection = () => {
-    const { uniqueBrands } = useDashboard();
+const TILE = "aspect-square rounded-[22px] bg-gradient-to-br from-[#F8F9FB] to-[#E9ECF1]";
+const COLLAPSED = 6;
 
-    if (!uniqueBrands || uniqueBrands.length === 0) return null;
+export default function BrandsSection() {
+  // uniqueBrands is already sorted Apple, Dell, HP first (DashboardContext).
+  const { productData, uniqueBrands, isLoading } = useDashboard();
+  const [expanded, setExpanded] = useState(false);
 
-    return (
-        <section id="brands" className="py-16 bg-white">
-            <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-                
-                <div className="text-center mb-12 md:mb-16">
-                    <h2 className="text-[12px] font-bold text-[#1B5E3B] uppercase tracking-[0.2em] mb-3">
-                        Shop by Top Brands
-                    </h2>
-                </div>
-                
-                <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-6">
-                    {uniqueBrands.slice(0, 12).map((brand, index) => (
-                        <Link 
-                            href={`/products?brand=${encodeURIComponent(brand)}`} 
-                            key={index} 
-                            className="bg-white p-6 rounded-lg border border-gray-100 shadow-sm hover:shadow-md hover:border-[#1B5E3B]/30 transition-all flex flex-col items-center justify-center text-center group"
-                        >
-                            <div className="w-16 h-16 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform duration-300">
-                                <BrandImage type={brand} className="w-full h-full object-contain mix-blend-multiply" />
-                            </div>
-                            <span className="font-semibold text-gray-900 group-hover:text-[#1B5E3B] transition-colors">
-                                {brand}
-                            </span>
-                        </Link>
-                    ))}
-                </div>
+  const picks = useMemo(() => onePerGroup(productData, uniqueBrands, "brand", 4).map(({ product }) => ({ product })), [productData, uniqueBrands]);
 
-                <div className="mt-10 text-center">
-                    <Link
-                        href="/products"
-                        className="inline-flex items-center justify-center gap-2 text-[14px] font-bold text-[#1B5E3B] hover:text-[#2E8B57] transition-colors group"
-                    >
-                        View All Brands
-                        <svg className="w-4 h-4 transform group-hover:translate-x-1 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3" />
-                        </svg>
-                    </Link>
-                </div>
+  if (!uniqueBrands || uniqueBrands.length === 0) return null;
 
-            </div>
-        </section>
-    );
-};
+  const canExpand = uniqueBrands.length > COLLAPSED;
+  const shown = expanded || !canExpand ? uniqueBrands : uniqueBrands.slice(0, COLLAPSED);
 
-export default BrandsSection;
+  return (
+    <section id="brands" aria-labelledby="brands-heading" className="scroll-mt-24 bg-white px-4 py-12 sm:px-6 lg:px-16 lg:py-14">
+      <div className="mx-auto max-w-[1312px]">
+        <h2 id="brands-heading" className="mb-6 font-display text-2xl font-bold text-[#111827] lg:text-[26px]">
+          Shop by brand
+        </h2>
+
+        <ul id="brand-tiles" className="grid grid-cols-3 gap-4 sm:grid-cols-4 lg:grid-cols-7 lg:gap-6">
+          {shown.map((brand) => (
+            <li key={brand}>
+              <Link
+                href={`/products?brand=${encodeURIComponent(brand)}`}
+                className="group flex flex-col gap-2.5 rounded-[22px] outline-none focus-visible:ring-2 focus-visible:ring-g500"
+              >
+                <span className={`${TILE} flex items-center justify-center`}>
+                  <span className="flex h-[44%] w-[62%] items-center justify-center">
+                    <BrandImage type={brand} className="h-full w-full object-contain mix-blend-multiply transition-transform duration-300 group-hover:scale-105" />
+                  </span>
+                </span>
+                <span className="text-center text-[15px] font-medium text-[#111827]">{brand}</span>
+              </Link>
+            </li>
+          ))}
+          {canExpand && (
+            <li>
+              <AllTile
+                label={expanded ? "Show less" : "All brands"}
+                expanded={expanded}
+                onClick={() => setExpanded((v) => !v)}
+              />
+            </li>
+          )}
+        </ul>
+
+        <div className="mt-10">
+          <PopoutProductRow items={picks} isLoading={isLoading && picks.length === 0} label="A pick from each brand" />
+        </div>
+      </div>
+    </section>
+  );
+}
