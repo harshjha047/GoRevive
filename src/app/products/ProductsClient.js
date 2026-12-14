@@ -4,11 +4,14 @@ import React, { useState, useMemo, useCallback } from 'react';
 import { useSearchParams, useRouter, usePathname } from 'next/navigation';
 import { FilterSidebar } from '@/components/module/Products/Components/FilterSidebar';
 import { ProductToolbar } from '@/components/module/Products/Components/ProductToolbar';
+import { SearchPicks } from '@/components/module/Products/Components/SearchPicks';
+import { splitPicks, alternatives } from '@/lib/searchPicks';
 import { ProductGrid } from '@/components/module/Products/Components/ProductGrid';
 import { CategoryStrip } from '@/components/module/Products/Components/CategoryStrip';
 import { BannerCarousel } from '@/components/module/Products/Components/BannerCarousel';
 import { gradeColor, gradeLabel } from '@/components/module/Products/Components/ListingCard';
 import { useDashboard } from '@/components/utils/Context/DashboardContext';
+import { searchCandidates, parseSearch, rankMatches } from '@/lib/productSearch';
 import { selectOffers, cleanRam, gradeOf } from '@/lib/inventoryOffers';
 import { PRICE_SLOTS, SORT_OPTIONS, matchesAnySlot, sortProducts } from '@/lib/priceSlots';
 
@@ -70,14 +73,25 @@ export default function ProductsClient({ initialProducts = [], initialBanners = 
         router.replace(sort !== 'relevance' ? `${pathname}?sort=${sort}` : pathname, { scroll: false });
     }, [router, pathname, sort]);
 
-    const matchingProducts = useCallback((except) =>
-        products.map(p => selectOffers(p, filters, except)).filter(Boolean),
-    [products, filters]);
+    // Run the ranked search once. The grid and all facet counts share its eligible offers.
+    const intent = useMemo(() => parseSearch(filters.search).intent, [filters.search]);
+    const results = useMemo(() => searchCandidates(products, filters.search), [products, filters.search]);
+    const matchingProducts = useCallback((except) => {
+        const facets = { ...filters, search: '' };
+        return results.map(p => selectOffers(p, facets, except)).filter(Boolean);
+    }, [results, filters]);
 
     const filteredAndSortedProducts = useMemo(
-        () => sortProducts(matchingProducts(), sort),
-        [matchingProducts, sort]
+        () => sort === 'relevance' ? rankMatches(matchingProducts(), intent) : sortProducts(matchingProducts(), sort),
+        [matchingProducts, sort, intent]
     );
+
+    const { picks, rest } = useMemo(() => splitPicks(filteredAndSortedProducts), [filteredAndSortedProducts]);
+    const searching = Boolean(filters.search.trim());
+    const options = useMemo(() => {
+        if (loading || !searching || filteredAndSortedProducts.length) return [];
+        return alternatives(products, filters, results);
+    }, [loading, searching, filteredAndSortedProducts, products, filters, results]);
 
     const uniqueCategories = useMemo(() => [...new Set(products.map(p => p.category).filter(Boolean))].sort(), [products]);
     const uniqueBrands = useMemo(() => [...new Set(products.map(p => p.brand).filter(Boolean))].sort(), [products]);
@@ -110,7 +124,7 @@ export default function ProductsClient({ initialProducts = [], initialBanners = 
     return (
         <>
             <CategoryStrip categories={categoryTiles} active={filters.category} onPick={pickCategory} />
-            <BannerCarousel initialBanners={initialBanners} />
+            {!searching && <BannerCarousel initialBanners={initialBanners} />}
 
             <div className="flex gap-5 items-start">
                 <FilterSidebar
@@ -125,6 +139,9 @@ export default function ProductsClient({ initialProducts = [], initialBanners = 
 
                 <div className="flex-1 min-w-0 flex flex-col gap-3.5">
                     <ProductToolbar
+                        count={filteredAndSortedProducts.length}
+                        loading={loading}
+                        intent={sort === 'relevance' ? intent : undefined}
                         filters={filters}
                         sort={sort}
                         setSort={handleSort}
@@ -134,12 +151,32 @@ export default function ProductsClient({ initialProducts = [], initialBanners = 
                         view={view}
                         setView={setView}
                     />
-                    <ProductGrid
-                        products={filteredAndSortedProducts}
-                        loading={loading}
-                        clearAllFilters={clearAllFilters}
-                        view={view}
-                    />
+                    {!!picks.length && <SearchPicks picks={picks} intent={intent} />}
+                    {!!picks.length && !!rest.length && (
+                        <h2 className="mt-2 text-base font-semibold">Other matching models ({rest.length})</h2>
+                    )}
+                    {!!options.length && (
+                        <section className="rounded-2xl border border-gray-200 bg-white p-5 space-y-3">
+                            <h2 className="font-bold text-gray-900">No exact matches</h2>
+                            <p className="text-sm text-gray-600">Change one requirement to see available models.</p>
+                            <div className="flex flex-wrap gap-2">
+                                {options.map(option => (
+                                    <button key={option.key} type="button" onClick={() => updateUrlParams(option.key, option.value)}
+                                        className="rounded-full bg-green-50 border border-green-200 text-green-900 text-sm px-4 py-2 hover:bg-green-100">
+                                        {option.label} ({option.count})
+                                    </button>
+                                ))}
+                            </div>
+                        </section>
+                    )}
+                    {!options.length && (rest.length > 0 || !picks.length) && (
+                        <ProductGrid
+                            products={rest}
+                            loading={loading}
+                            clearAllFilters={clearAllFilters}
+                            view={view}
+                        />
+                    )}
                 </div>
             </div>
 

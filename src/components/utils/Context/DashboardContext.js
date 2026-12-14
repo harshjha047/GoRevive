@@ -91,12 +91,12 @@ export const DashboardProvider = ({ children }) => {
     return <DashboardContext.Provider value={value}>{children}</DashboardContext.Provider>;
 };
 
-export const useDashboard = () => {
+export const useDashboard = (enabled = true) => {
     const context = useContext(DashboardContext);
     if (context === undefined) {
         throw new Error('useDashboard must be used within a DashboardProvider');
     }
     const { load } = context;
-    useEffect(() => { load(); }, [load]);
+    useEffect(() => { if (enabled) load(); }, [enabled, load]);
     return context;
 };
