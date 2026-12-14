@@ -1,8 +1,11 @@
 import 'server-only';
+import { addOffer, cleanRam, cleanStorage, gradeOf, summarize } from '../inventoryOffers.js';
 import { phpPost, isTrue } from './php';
 import { cached } from './cache';
 import { slugify } from '@/lib/slug';
 import { imageUrl } from '@/lib/site';
+
+export { cleanStorage };
 
 const ASC_CODE = process.env.PHP_ASC_CODE || 'GRWHDL001';
 const INVENTORY_TTL_MS = Number(process.env.INVENTORY_CACHE_MS || 60000);
@@ -10,10 +13,38 @@ const INVENTORY_TTL_MS = Number(process.env.INVENTORY_CACHE_MS || 60000);
 
 const tierOf = (tier) => (tier === 'retailer' ? 'retailer' : 'customer');
 
-export const priceFor = (item, tier = 'customer') => Number(tierOf(tier) === 'retailer' ? item?.Ret_Price : item?.Cust_Price) || 0;
+function money(value) {
+    if (typeof value !== 'string' && typeof value !== 'number') return 0;
+    const str = String(value).trim();
+    if (!/^\d+(?:\.\d+)?$/.test(str)) return 0;
+    const n = Number(str);
+    return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
+export const priceFor = (item, tier = 'customer') =>
+    money(tierOf(tier) === 'retailer' ? item?.Ret_Price : item?.Cust_Price);
 
 export const unitPrice = (item) => priceFor(item, 'customer');
-const realMrp = (item) => (Number(item?.MRP) > 0 ? Number(item.MRP) : 0);
+const realMrp = (item) => money(item?.MRP);
+
+function serial(value) {
+    if (typeof value === 'number') return Number.isSafeInteger(value) && value > 0 ? String(value) : '';
+    if (typeof value !== 'string') return '';
+    const id = value.trim();
+    return /^(?:0+|n\/?a|null|undefined|-)$/i.test(id) ? '' : id;
+}
+
+const serialOf = (row) => serial(row.imei1) || serial(row.imei);
+
+// The cart allocates exactly one item per serial. A repeated lot quantity
+// cannot multiply a serial. An omitted quantity on the in-stock feed is one.
+function stockOf(row) {
+    if (!serialOf(row)) return 0;
+    if (row.Stock_Qty == null) return 1;
+    if (!['string', 'number'].includes(typeof row.Stock_Qty)) return 0;
+    const qty = String(row.Stock_Qty).trim();
+    return /^\d+(?:\.0+)?$/.test(qty) && Number.isSafeInteger(Number(qty)) && Number(qty) > 0 ? 1 : 0;
+}
 
 const EMPTY_FILTERS = {
     model_code: '', stock_type: '', imei: '', brand_id: '', phone_version: '', hot_deals: '',
@@ -26,27 +57,21 @@ export function getRawInventory() {
         if (!isTrue(payload) || !Array.isArray(payload?.data)) {
             throw new Error('Inventory fetch failed');
         }
-        return payload.data;
+        return payload.data.filter(row => row && typeof row === 'object');
     });
 }
 
 function deriveProcessor(item) {
-    if (item.processor) return item.processor;
-    const match = item.model?.match(/Core i\d/);
-    return match ? `Intel ${match[0]}` : '';
+    const processor = String(item.processor ?? '').trim();
+    if (processor && !/^(n\/?a|-)$/i.test(processor)) return processor;
+    const match = String(item.model || '').match(/\b(?:Intel )?Core i[3579](?:-\d{4,5}[a-z]*| \d{1,2}(?:st|nd|rd|th)? Gen\b)?|\b(?:AMD )?Ryzen [3579](?: \d{4}\w*)?/i);
+    return match?.[0] || '';
 }
-
-export const cleanStorage = (value) =>
-    String(value || '')
-        .split('/')
-        .map((part) => part.trim())
-        .filter((part) => part && !/^(n\/?a|na|-)$/i.test(part))
-        .join(' + ');
 
 export function toUnit(item, tier = 'customer') {
     const price = priceFor(item, tier);
     const mrp = realMrp(item);
-    const id = item.imei1 || item.imei || '';
+    const id = serialOf(item);
     return {
         id,
         serialNumber: id,
@@ -56,18 +81,18 @@ export function toUnit(item, tier = 'customer') {
         category: item.product_category,
         image: imageUrl(item.Original_image1),
         secondaryImage: imageUrl(item.Original_image2),
-        condition: item.Stock_Type || 'Standard',
+        condition: gradeOf(item.Stock_Type),
         price,
         mrp,
-        stock: Number(item.Stock_Qty || 1),
+        stock: stockOf(item),
         hsn_code: item.hsn_code || '',
         seller_cod: item.seller_cod || ASC_CODE,
         specs: {
             processor: deriveProcessor(item),
-            ram: item.memory_ram || '',
+            ram: cleanRam(item.memory_ram),
             storage: cleanStorage(item.internal_storage),
             display: item.display_size || '',
-            os: (item.product_category || '').toLowerCase() === 'monitor' ? '' : item.operating_system || '',
+            os: String(item.product_category || '').toLowerCase() === 'monitor' ? '' : item.operating_system || '',
             color: item.color || '',
             gpu: item.gpu || '',
             battery: item.battary || '',
@@ -83,7 +108,7 @@ export async function getCartCategoryResolver() {
     const byModelCode = new Map();
     for (const item of raw) {
         if (!item.product_category) continue;
-        byId.set(String(item.imei1 || item.imei || ''), item.product_category);
+        if (serialOf(item)) byId.set(serialOf(item), item.product_category);
         if (item.model_code && !byModelCode.has(String(item.model_code))) byModelCode.set(String(item.model_code), item.product_category);
     }
     return (line) =>
@@ -92,58 +117,70 @@ export async function getCartCategoryResolver() {
         (LAPTOP_NAME.test(String(line.productName || '')) ? 'Laptop' : '');
 }
 
-/** Inventory grouped into product bundles (one card per model). Cached per price tier. */
-export function getProductBundles(tier = 'customer') {
+// Derived data follows the exact raw snapshot, without a second TTL.
+const snapshots = new WeakMap();
+
+async function inventory(tier) {
     tier = tierOf(tier);
-    return cached(`inventory:bundles:${tier}`, INVENTORY_TTL_MS, async () => {
-        const raw = await getRawInventory();
-        const groups = new Map();
-        const slugOwners = new Map();
+    const raw = await getRawInventory();
+    if (!snapshots.has(raw)) snapshots.set(raw, new Map());
+    const tiers = snapshots.get(raw);
+    if (tiers.has(tier)) return tiers.get(tier);
 
-        for (const item of raw) {
-            const key = item.model;
-            if (!key) continue;
-            const price = priceFor(item, tier);
-            const mrp = realMrp(item);
-
-            let bundle = groups.get(key);
-            if (!bundle) {
-                let slug = slugify(item.common_model || key) || slugify(key);
-                // Two different models must never share a URL.
-                if (slugOwners.has(slug) && slugOwners.get(slug) !== key) slug = `${slug}-${slugOwners.size}`;
-                slugOwners.set(slug, key);
-
-                bundle = {
-                    id: key,
-                    model_code: item.model_code || '',
-                    slug,
-                    brand: item.brand,
-                    model: item.common_model || key,
-                    category: item.product_category,
-                    image: imageUrl(item.Original_image1),
-                    secondaryImage: imageUrl(item.Original_image2),
-                    baseSpecs: { ram: item.memory_ram, storage: cleanStorage(item.internal_storage) },
-                    totalStock: 0,
-                    startingPrice: Infinity,
-                    mrp,
-                    updatedAt: item.updated_at || item.entry_date || null,
-                    availableConditions: new Set(),
-                };
-                groups.set(key, bundle);
-            }
-
-            if (price > 0 && price < bundle.startingPrice) bundle.startingPrice = price;
-            if (mrp > bundle.mrp) bundle.mrp = mrp;
-            bundle.totalStock += Number(item.Stock_Qty || 1);
-            bundle.availableConditions.add(item.Stock_Type || 'Standard');
+    const units = new Map();
+    const seen = new Map();
+    const slugs = new Map();
+    const used = new Set();
+    for (const item of raw) {
+        const key = item.model;
+        // Reserve URLs before price filtering so both tiers share links.
+        if (typeof key === 'string' && key.trim() && !slugs.has(key)) {
+            const base = slugify(item.common_model || key) || slugify(key) || 'product';
+            let slug = base;
+            let suffix = used.size;
+            while (used.has(slug)) slug = `${base}-${suffix++}`;
+            used.add(slug);
+            slugs.set(key, slug);
         }
+        const id = serialOf(item);
+        if (!id) continue;
+        const unit = toUnit(item, tier);
+        const signature = JSON.stringify([key, unit, item.seller_cod, item.purchase_price]);
+        if (seen.has(id)) {
+            // Conflicting duplicates are unsafe to sell, regardless of row order.
+            if (seen.get(id) !== signature) units.delete(id);
+            continue;
+        }
+        seen.set(id, signature);
+        if (slugs.has(key) && unit.stock && unit.price) units.set(id, { unit, raw: item });
+    }
 
-        return Array.from(groups.values()).map((b) => ({
-            ...b,
-            startingPrice: b.startingPrice === Infinity ? 0 : b.startingPrice,
-            availableConditions: Array.from(b.availableConditions).sort(),
-        }));
-    });
+    const models = new Map();
+    for (const { unit, raw: item } of units.values()) {
+        const id = item.model;
+        if (!models.has(id)) {
+            models.set(id, {
+                bundle: {
+                    id, slug: slugs.get(id), model_code: unit.model_code || '',
+                    model: unit.model, category: unit.category, brand: unit.brand,
+                    image: unit.image, secondaryImage: unit.secondaryImage,
+                    updatedAt: item.updated_at || item.entry_date || null,
+                },
+                offers: new Map(), units: [],
+            });
+        }
+        const group = models.get(id);
+        group.units.push(unit);
+        addOffer(group.offers, unit);
+    }
+    const bundles = Array.from(models.values(), group => summarize(group.bundle, [...group.offers.values()]));
+    const result = { bundles, models, units };
+    tiers.set(tier, result);
+    return result;
+}
+
+export async function getProductBundles(tier = 'customer') {
+    return (await inventory(tier)).bundles;
 }
 
 /** Find a bundle by its slug, or by the old model-name URL (for redirects). */
@@ -160,11 +197,12 @@ export async function findBundle(param, tier = 'customer') {
 
 /** All serialized units for one model. */
 export async function getUnitsForModel(modelKey, tier = 'customer') {
-    const raw = await getRawInventory();
-    return raw
-        .filter((i) => i.model === modelKey || i.model_code === modelKey || i.common_model === modelKey)
-        .filter((i) => i.imei1 || i.imei)
-        .map((i) => toUnit(i, tier));
+    const { models, units } = await inventory(tier);
+    if (models.has(modelKey)) return [...models.get(modelKey).units];
+    if (!modelKey) return [];
+    return [...units.values()]
+        .filter(({ raw }) => raw.model_code === modelKey || raw.common_model === modelKey)
+        .map(({ unit }) => unit);
 }
 
 /**
@@ -173,12 +211,10 @@ export async function getUnitsForModel(modelKey, tier = 'customer') {
  * `raw` includes purchase_price: server-side only, never send it to the browser.
  */
 export async function getUnitsByIds(ids, tier = 'customer') {
-    const wanted = new Set(ids.map(String));
-    const raw = await getRawInventory();
+    const { units } = await inventory(tier);
     const found = new Map();
-    for (const item of raw) {
-        const id = String(item.imei1 || item.imei || '');
-        if (wanted.has(id) && !found.has(id)) found.set(id, { unit: toUnit(item, tier), raw: item });
+    for (const id of ids.map(String)) {
+        if (units.has(id)) found.set(id, units.get(id));
     }
     return found;
 }

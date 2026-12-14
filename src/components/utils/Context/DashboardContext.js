@@ -39,6 +39,7 @@ const writeCache = (key, value) => {
 export const DashboardProvider = ({ children }) => {
     const [bannerData, setBannerData] = useState([]);
     const [productData, setProductData] = useState([]);
+    const [hasProductSnapshot, setHasProductSnapshot] = useState(false);
     const [isLoading, setIsLoading] = useState(true);
     const [isLoadingBanners, setIsLoadingBanners] = useState(true);
     const started = useRef(false);
@@ -47,13 +48,8 @@ export const DashboardProvider = ({ children }) => {
         if (started.current) return;
         started.current = true;
 
-        // Stale-while-revalidate: show this session's cached copy at once...
-        const cachedProducts = readCache('gorevive_products');
+        // Prices are session-specific. Only banners can reuse browser storage.
         const cachedBanners = readCache('gorevive_banners');
-        if (Array.isArray(cachedProducts)) {
-            setProductData(cachedProducts);
-            setIsLoading(false);
-        }
         if (Array.isArray(cachedBanners)) {
             setBannerData(cachedBanners);
             setIsLoadingBanners(false);
@@ -69,9 +65,10 @@ export const DashboardProvider = ({ children }) => {
             setBannerData(bannerRes.data.banners);
             writeCache('gorevive_banners', bannerRes.data.banners);
         }
-        if (productRes?.data?.success && Array.isArray(productRes.data.products)) {
+        if (productRes?.data?.success && Array.isArray(productRes.data.products) &&
+            productRes.data.products.every(p => Array.isArray(p?.offers))) {
             setProductData(productRes.data.products);
-            writeCache('gorevive_products', productRes.data.products);
+            setHasProductSnapshot(true);
         }
         setIsLoadingBanners(false);
         setIsLoading(false);
@@ -83,12 +80,13 @@ export const DashboardProvider = ({ children }) => {
     const value = useMemo(() => ({
         bannerData,
         productData,
+        hasProductSnapshot,
         uniqueCategories,
         uniqueBrands,
         isLoading,
         isLoadingBanners,
         load,
-    }), [bannerData, productData, uniqueCategories, uniqueBrands, isLoading, isLoadingBanners, load]);
+    }), [bannerData, productData, hasProductSnapshot, uniqueCategories, uniqueBrands, isLoading, isLoadingBanners, load]);
 
     return <DashboardContext.Provider value={value}>{children}</DashboardContext.Provider>;
 };

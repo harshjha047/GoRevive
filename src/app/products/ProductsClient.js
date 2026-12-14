@@ -9,6 +9,7 @@ import { CategoryStrip } from '@/components/module/Products/Components/CategoryS
 import { BannerCarousel } from '@/components/module/Products/Components/BannerCarousel';
 import { gradeColor, gradeLabel } from '@/components/module/Products/Components/ListingCard';
 import { useDashboard } from '@/components/utils/Context/DashboardContext';
+import { selectOffers, cleanRam, gradeOf } from '@/lib/inventoryOffers';
 import { PRICE_SLOTS, SORT_OPTIONS, matchesAnySlot, sortProducts } from '@/lib/priceSlots';
 
 const VALID_SORTS = new Set(SORT_OPTIONS.map(o => o.id));
@@ -17,14 +18,14 @@ const GRADE_ORDER = ['A', 'B', 'C', 'D'];
 // TODO: confirm these one-liners against /grading before going live.
 const GRADE_NOTES = { A: 'Like new, no visible marks', B: 'Light signs of use', C: 'Visible wear, fully working', D: 'Heavy wear, fully working' };
 const FACETS = ['price', 'category', 'brand', 'grade', 'ram'];
-const ramOf = (p) => String(p.baseSpecs?.ram || '').trim();
+const ramsOf = (p) => (p.offers || []).map(o => o.ram);
 
 // All filter state lives in the URL (?category=&brand=&price=&grade=&ram=&sort=&search=),
 // so filtered views can be shared, bookmarked and linked to.
 export default function ProductsClient({ initialProducts = [], initialBanners = [] }) {
-    const { productData, isLoading } = useDashboard();
+    const { productData, hasProductSnapshot, isLoading } = useDashboard();
     // Server-rendered products show immediately; live data replaces them.
-    const products = productData.length > 0 ? productData : initialProducts;
+    const products = hasProductSnapshot ? productData : initialProducts;
     const loading = isLoading && products.length === 0;
 
     const searchParams = useSearchParams();
@@ -38,8 +39,8 @@ export default function ProductsClient({ initialProducts = [], initialBanners = 
         category: searchParams.getAll('category'),
         brand: searchParams.getAll('brand'),
         price: searchParams.getAll('price').filter(id => VALID_SLOTS.has(id)),
-        grade: searchParams.getAll('grade'),
-        ram: searchParams.getAll('ram'),
+        grade: searchParams.getAll('grade').filter(Boolean).map(gradeOf),
+        ram: searchParams.getAll('ram').filter(Boolean).map(cleanRam),
         search: searchParams.get('search') || '',
     }), [searchParams]);
 
@@ -69,22 +70,13 @@ export default function ProductsClient({ initialProducts = [], initialBanners = 
         router.replace(sort !== 'relevance' ? `${pathname}?sort=${sort}` : pathname, { scroll: false });
     }, [router, pathname, sort]);
 
-    // Does a product pass every filter except `except`? Used for the list itself
-    // and for honest per-option counts in the sidebar (each facet ignores itself).
-    const matches = useCallback((p, except) => {
-        const term = filters.search.toLowerCase();
-        if (term && !`${p.model} ${p.brand} ${p.category || ''}`.toLowerCase().includes(term)) return false;
-        if (except !== 'category' && filters.category.length && !filters.category.includes(p.category)) return false;
-        if (except !== 'brand' && filters.brand.length && !filters.brand.includes(p.brand)) return false;
-        if (except !== 'price' && filters.price.length && !matchesAnySlot(p.startingPrice, filters.price)) return false;
-        if (except !== 'grade' && filters.grade.length && !(p.availableConditions || []).some(g => filters.grade.includes(g))) return false;
-        if (except !== 'ram' && filters.ram.length && !filters.ram.includes(ramOf(p))) return false;
-        return true;
-    }, [filters]);
+    const matchingProducts = useCallback((except) =>
+        products.map(p => selectOffers(p, filters, except)).filter(Boolean),
+    [products, filters]);
 
     const filteredAndSortedProducts = useMemo(
-        () => sortProducts(products.filter(p => matches(p)), sort),
-        [products, matches, sort]
+        () => sortProducts(matchingProducts(), sort),
+        [matchingProducts, sort]
     );
 
     const uniqueCategories = useMemo(() => [...new Set(products.map(p => p.category).filter(Boolean))].sort(), [products]);
@@ -92,7 +84,7 @@ export default function ProductsClient({ initialProducts = [], initialBanners = 
     // Conditions come straight from Stock_Type: letters first (A–D), then words like "Open Box".
     const uniqueGrades = useMemo(() => [...new Set(products.flatMap(p => p.availableConditions || []).filter(Boolean))]
         .sort((a, b) => ((GRADE_ORDER.indexOf(a) + 1) || 99) - ((GRADE_ORDER.indexOf(b) + 1) || 99) || String(a).localeCompare(String(b))), [products]);
-    const uniqueRams = useMemo(() => [...new Set(products.map(ramOf).filter(Boolean))].sort((a, b) => parseFloat(a) - parseFloat(b)), [products]);
+    const uniqueRams = useMemo(() => [...new Set(products.flatMap(ramsOf).filter(Boolean))].sort((a, b) => parseFloat(a) - parseFloat(b)), [products]);
 
     const categoryTiles = useMemo(() => uniqueCategories.map(name => ({
         name,
@@ -100,18 +92,18 @@ export default function ProductsClient({ initialProducts = [], initialBanners = 
     })), [uniqueCategories, products]);
 
     const sections = useMemo(() => {
-        const base = Object.fromEntries(FACETS.map(f => [f, products.filter(p => matches(p, f))]));
+        const base = Object.fromEntries(FACETS.map(f => [f, matchingProducts(f)]));
         const build = (key, values, { label = v => v, test, color, sub }) => values
             .map(v => ({ value: v, label: label(v), count: base[key].filter(p => test(p, v)).length, checked: filters[key].includes(v), color: color?.(v), sub: sub?.(v) }))
             .filter(o => o.count > 0 || o.checked); // hide empty options unless already selected
         return [
-            { key: 'price', title: 'Price', options: build('price', PRICE_SLOTS.map(s => s.id), { label: id => PRICE_SLOTS.find(s => s.id === id).label, test: (p, v) => matchesAnySlot(p.startingPrice, [v]) }) },
+            { key: 'price', title: 'Price', options: build('price', PRICE_SLOTS.map(s => s.id), { label: id => PRICE_SLOTS.find(s => s.id === id).label, test: (p, v) => p.offers.some(o => matchesAnySlot(o.price, [v])) }) },
             { key: 'category', title: 'Category', options: build('category', uniqueCategories, { test: (p, v) => p.category === v }) },
             { key: 'brand', title: 'Brand', options: build('brand', uniqueBrands, { test: (p, v) => p.brand === v }) },
             { key: 'grade', title: 'Condition grade', options: build('grade', uniqueGrades, { label: gradeLabel, test: (p, v) => (p.availableConditions || []).includes(v), color: gradeColor, sub: g => GRADE_NOTES[g] }) },
-            { key: 'ram', title: 'RAM', options: build('ram', uniqueRams, { test: (p, v) => ramOf(p) === v }) },
+            { key: 'ram', title: 'RAM', options: build('ram', uniqueRams, { test: (p, v) => ramsOf(p).includes(v) }) },
         ].filter(s => s.options.length > 0);
-    }, [products, matches, filters, uniqueCategories, uniqueBrands, uniqueGrades, uniqueRams]);
+    }, [matchingProducts, filters, uniqueCategories, uniqueBrands, uniqueGrades, uniqueRams]);
 
     const activeFilterCount = filters.category.length + filters.brand.length + filters.price.length + filters.grade.length + filters.ram.length + (filters.search ? 1 : 0);
 

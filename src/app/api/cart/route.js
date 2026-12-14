@@ -51,7 +51,7 @@ export async function POST(request) {
             lines = ids.map((id) => {
                 const { unit, raw } = found.get(id);
                 const purchase = Number(raw.purchase_price) > 0 ? Number(raw.purchase_price) : unit.price * 0.7;
-                return { id, model_code: unit.model_code, condition: unit.condition, price: unit.price, purchase, seller: unit.seller_cod };
+                return { id, model_code: unit.model_code, condition: raw.Stock_Type || unit.condition, price: unit.price, purchase, seller: unit.seller_cod };
             });
         } else {
             // Removing: use what is already in this user's cart.
