@@ -13,7 +13,7 @@ export default function AboutUs() {
   const directors = [
     { name: "Rohit Kakkar", title: "Founder and Director", image: "/images/rohit-kakkar-founder-director-gorevive.webp", linkedin: "https://www.linkedin.com/in/rohit-kakkar-38539816/" },
     { name: "Ankush Bhan", title: "Founder and Director", image: "/images/ankush-bhan-founder-director-gorevive.webp", linkedin: "https://www.linkedin.com/in/ankush-bhan-26b90b5/" },
-    { name: "Dheeraj Joshi", title: "Vice President, Sales", image: "/images/dheeraj-joshi-vice-president-sales-gorevive.webp", linkedin: "https://www.linkedin.com/in/dheeraj-joshi/" }
+    { name: "Dheeraj Joshi", title: "Vice President", image: "/images/dheeraj-joshi-vice-president-sales-gorevive.webp", linkedin: "https://www.linkedin.com/in/dheeraj-joshi/" }
   ];
 
   const officeImages = [
