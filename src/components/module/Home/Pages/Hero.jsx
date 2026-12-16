@@ -1,5 +1,5 @@
 import React from 'react'
-import SectionTabs from './SectionTabs'
+import HomeCategoryStrip from './HomeCategoryStrip'
 import OfferBanners from './OfferBanners'
 import SuggestedSection from './SuggestedSection'
 import CategoriesSection from './CategoriesSection'
@@ -11,7 +11,7 @@ import CertificationsStrip from './CertificationsStrip'
 function Hero({ initialBanners = [] }) {
   return (
     <>
-      <SectionTabs />
+      <HomeCategoryStrip />
       <OfferBanners initialBanners={initialBanners} />
       <SuggestedSection />
       <CategoriesSection />

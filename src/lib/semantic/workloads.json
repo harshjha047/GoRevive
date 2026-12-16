@@ -1,0 +1,187 @@
+{
+  "cad": {
+    "name": "CAD and architecture",
+    "ram": 16,
+    "disk": 512,
+    "graphics": true,
+    "examples": [
+      "architectural design drafting building plans using autocad revit sketchup",
+      "architecture students drawing floor plans and blueprints",
+      "engineering cad autocad mechanical drafting solidworks civil design",
+      "design buildings architecture interiors structural drawings",
+      "architects prepare building layouts civil engineering blueprints",
+      "architecture student drawing house plans नक्शा वास्तुकला",
+      "architect building house design floor plans autocad 2d drafting"
+    ]
+  },
+  "design": {
+    "name": "Graphic design",
+    "ram": 16,
+    "disk": 512,
+    "examples": [
+      "graphic design adobe photoshop illustrator figma canva",
+      "photo editing photography retouching raw images lightroom photoshop",
+      "design posters banners logos branding social media graphics",
+      "designer graphic design figma ui ux illustrator layouts",
+      "photographer retouch photos edit pictures photoshop lightroom",
+      "digital art drawing illustrations graphic design artwork illustrator",
+      "photo editing posters banana फोटो एडिटिंग डिजाइन",
+      "editing photos images retouch photography edit pictures photoshop",
+      "graphic designing posters illustrator canva digital design"
+    ]
+  },
+  "render": {
+    "name": "3D rendering",
+    "ram": 32,
+    "disk": 512,
+    "graphics": true,
+    "examples": [
+      "blender maya animation rendering 3d models",
+      "3d modelling rendering scenes blender sculpting animation",
+      "render photorealistic scenes cinema4d graphics modelling",
+      "animate characters using blender maya 3ds max",
+      "rendering animations vfx three dimensional modelling"
+    ]
+  },
+  "trading": {
+    "name": "Trading",
+    "ram": 16,
+    "disk": 256,
+    "examples": [
+      "stock market trading multiple charts tradingview zerodha",
+      "traders intraday trading stocks forex financial charts",
+      "day trading live market charts investments options",
+      "share market trading trader multiple chart windows",
+      "stock analysis tradingview intraday शेयर ट्रेडिंग",
+      "multiple trading charts tradingview forex stocks"
+    ]
+  },
+  "virtualization": {
+    "name": "Virtual machines",
+    "ram": 32,
+    "disk": 512,
+    "examples": [
+      "virtual machines virtualization running vmware virtualbox hyperv",
+      "virtualisation multiple vms linux windows virtual machines",
+      "docker containers kubernetes running local servers devops",
+      "homelab hosting several virtual machine instances proxmox",
+      "virtual machines run containers docker wsl hypervisor vm",
+      "cyber security virtual machines network lab virtualization cybersecurity virtualbox"
+    ]
+  },
+  "ml": {
+    "name": "Machine learning",
+    "ram": 32,
+    "disk": 512,
+    "graphics": true,
+    "examples": [
+      "machine learning deep learning neural networks training models",
+      "local ai llm inference train machine learning pytorch tensorflow",
+      "artificial intelligence ai model training data science",
+      "neural network research deep learning inference generative ai",
+      "large language models llms local ollama ml machine learning"
+    ]
+  },
+  "development": {
+    "name": "Software development",
+    "ram": 16,
+    "disk": 512,
+    "examples": [
+      "building websites frontend backend web development",
+      "writing code javascript react nodejs python software programming",
+      "android studio mobile application development building apps",
+      "developing websites writing software coding applications",
+      "developer compiling code java python vscode ide कोडिंग प्रोग्रामिंग",
+      "software engineering programming compiling code developer rust projects",
+      "software engineering code building applications python rust compilers"
+    ]
+  },
+  "business": {
+    "name": "Business tasks",
+    "ram": 8,
+    "disk": 256,
+    "examples": [
+      "bookkeeping spreadsheets documents powerpoint presentations accounting",
+      "remote meetings zoom teams email calls work office",
+      "spreadsheets invoices billing payroll bookkeeping accounts",
+      "writing reports documents word presentations email office work",
+      "online meetings video conferencing business calls ऑफिस काम",
+      "video calls conferences zoom meetings calls teams",
+      "business video calls online client meetings conferences"
+    ]
+  },
+  "education": {
+    "name": "Education",
+    "ram": 8,
+    "disk": 256,
+    "examples": [
+      "online lectures homework attending classes classes study",
+      "students college notes research assignments university exams",
+      "distance education e learning lectures homework studying",
+      "school education online lessons reading textbooks",
+      "padhai padhaai lectures online class पढ़ाई क्लास स्कूल"
+    ]
+  },
+  "video": {
+    "name": "Video production",
+    "ram": 16,
+    "disk": 512,
+    "graphics": true,
+    "examples": [
+      "editing footage youtube content creator videos reels",
+      "video production film making premiere pro davinci editing",
+      "edit videos vlogging motion graphics effects footage",
+      "youtube shorts video editor making reels films",
+      "video cut editing clips creator वीडियो एडिटिंग"
+    ]
+  },
+  "play": {
+    "name": "Gaming",
+    "ram": 16,
+    "disk": 512,
+    "graphics": true,
+    "gaming": true,
+    "examples": [
+      "playing games esports competitive gaming valorant",
+      "play gta minecraft fortnite gaming racing",
+      "gaming esports pubg csgo gamers games",
+      "play games steam valorant dota गेमिंग गेम"
+    ]
+  },
+  "analysis": {
+    "name": "Data analysis",
+    "ram": 16,
+    "disk": 512,
+    "examples": [
+      "data analysis dashboards datasets business intelligence",
+      "powerbi tableau analytics data analyst dashboards spreadsheets",
+      "data analytics analysis reports datasets sql",
+      "visualize data powerbi tableau analyst reporting",
+      "analyzing datasets statistics data analysis sql queries"
+    ]
+  },
+  "audio": {
+    "name": "Music production",
+    "ram": 16,
+    "disk": 512,
+    "examples": [
+      "music production recording audio sound mixing",
+      "editing audio tracks music production ableton",
+      "record podcasts voices music tracks mixing studio",
+      "create beats sound design audio music producing",
+      "music recording songs instruments audio mastering"
+    ]
+  },
+  "media": {
+    "name": "Everyday use",
+    "ram": 8,
+    "disk": 256,
+    "examples": [
+      "watching movies streaming netflix entertainment",
+      "browsing internet watching youtube movies shows",
+      "watch films series movies entertainment netflix",
+      "casual web browsing streaming shows online",
+      "everyday browsing movies surfing internet email"
+    ]
+  }
+}

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { phpPost, isTrue } from '@/lib/server/php';
 import { getSessionUser, unauthorized, isRetailer } from '@/lib/server/session';
 import { getServerCart } from '@/lib/server/orders';
+import { scheduleConversion } from '@/lib/server/searchAnalytics';
 import { getUnitsByIds } from '@/lib/server/inventory';
 
 const ACTIONS = new Set(['P', 'R', 'M']); // P = add, R = remove, M = decrement
@@ -94,6 +95,10 @@ export async function POST(request) {
                     .catch(() => ({ id: line.productid, ok: false, message: 'Request failed' }))
             )
         );
+        if (action === 'P') {
+            const accepted = lines.filter((_, i) => results[i].ok).map(line => line.model_code);
+            await scheduleConversion('cart', accepted, user.crm_party_code);
+        }
         const failed = results.filter((r) => !r.ok);
         if (failed.length === 0) {
             return NextResponse.json({ success: true, message: results[0]?.message || 'Cart updated successfully' });

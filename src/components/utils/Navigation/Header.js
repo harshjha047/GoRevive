@@ -102,10 +102,10 @@ export function Header() {
                         className="rounded-full bg-gray-900 px-3 sm:px-6 py-2.5 lg:py-3 text-xs sm:text-sm text-white font-semibold hover:bg-green-900">
                         {isAuthenticated ? 'Account' : 'Login'}
                     </Link>
-                    <button type="button" ref={toggle} aria-label="Toggle navigation" aria-expanded={open}
+                    {/* <button type="button" ref={toggle} aria-label="Toggle navigation" aria-expanded={open}
                         aria-controls="site-nav" onClick={() => setOpen(!open)} className="p-1.5 sm:p-2">
                         {open ? <X size={20} /> : <Menu size={20} />}
-                    </button>
+                    </button> */}
                 </div>
             </div>
             {open && (

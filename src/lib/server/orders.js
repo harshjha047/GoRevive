@@ -1,4 +1,5 @@
 import 'server-only';
+import { scheduleConversion } from './searchAnalytics';
 import { createHash } from 'node:crypto';
 import { phpPost, isTrue } from './php';
 import { imageUrl } from '@/lib/site';
@@ -264,6 +265,12 @@ export async function completeOrder(user, order, paymentReference) {
         console.error('invoice_creation.php rejected the invoice', { orderId: order.orderId, response: res });
         // Customers get the plain message; the PHP reply is for the developer only.
         throw new OrderError('Failed to create invoice.', { detail: phpReplySummary(res) });
+    }
+    // A missing status is tolerated by legacy checkout but is not proof of
+    // payment completion for analytics. Do not count it as a conversion.
+    const invoiceStatus = res?.status ?? res?.response?.status;
+    if (invoiceStatus != null && String(invoiceStatus).trim()) {
+        await scheduleConversion('purchase', items.map(i => i.product.model_code), user.crm_party_code);
     }
     // Read back what PHP stored for this order, so the log shows sent vs saved.
     // Awaited so it is in the file before the status page loads; it never throws.

@@ -1,15 +1,19 @@
-import { extractIntent, isComputer, preferredOffers } from './searchIntent.js';
+import { semanticTerms, combineIntent } from './semantic/match.js';
+import { extractIntent, isComputer, preferredOffers, graphicsClass, gamingGraphics } from './searchIntent.js';
 import { summarize, selectOffers, gradeOf, cleanRam } from './inventoryOffers.js';
 
 function normalize(value) {
     return String(value ?? '').normalize('NFKC').toLowerCase()
         .replace(/(\d),(?=\d)/g, '$1')
         .replace(/₹|\b(?:rs\.?|inr|rupees?)\b/g, ' ')
+        .replace(/\b(rtx|gtx|rx)[ -]?(\d{3,4})(ti|xt|m)?\b/g, '$1 $2 $3')
         .replace(/\bi[- ]([3579])\b/g, 'i$1')
         .replace(/\b(\d+)(?:th|st|nd|rd)?\s*gen(?:eration)?\b/g, 'gen$1')
         .replace(/\bgen(?:eration)?\s+(\d+)\b/g, 'gen$1')
         .replace(/\b(\d+)\s+(gb|tb|k)\b/g, '$1$2')
         .replace(/\b(laptop|desktop|phone|monitor|macbook|notebook)s\b/g, '$1')
+        .replace(/लैपटॉप/g, 'laptop')
+        .replace(/\bgraphics design\b/g, 'graphic design')
         .replace(/\b(lappy|notebook|laptp)\b/g, 'laptop')
         .replace(/\bsmart\s*phone\b/g, 'phone')
         .replace(/\b(mac|pro|elite|z) book\b/g, '$1book')
@@ -20,7 +24,7 @@ function normalize(value) {
         .replace(/\s+/g, ' ').trim();
 }
 
-const words = text => text.match(/[a-z0-9]+/g) || [];
+const words = text => text.match(/[\p{L}\p{M}\p{N}]+/gu) || [];
 const amount = s => parseFloat(s) * (s.endsWith('k') ? 1000 : 1);
 const capacity = (n, unit) => Number(n) * (unit === 'tb' ? 1000 : 1);
 
@@ -31,6 +35,14 @@ export function parseSearch(value) {
     q.intent = parsed.intent;
     let text = parsed.text;
     text = text
+        .replace(/\b(?:dedicated|discrete)\s+(?:gpu|graphics(?: card)?)\b/, () => {
+            q.dedicated = true;
+            return ' ';
+        })
+        .replace(/\b(rtx|gtx|rx)(?:\s+(\d{3,4})(?:\s+(ti|xt|m))?)?\b/, (_, family, number, suffix) => {
+            q.gpu = [family, number, suffix].filter(Boolean);
+            return ' ';
+        })
         .replace(/\b(\d+(?:\.\d+)?k?)\s+(?:ke andar|tak|or less)\b/g, 'max $1')
         .replace(/\b(\d+(?:\.\d+)?k?)\s+se (?:kam|kum)\b/g, 'under $1')
         .replace(/\b(?:between )?(\d+k?)\s*(?:to|and|-)\s*(\d+k?)\b/g, (all, a, b) => {
@@ -85,6 +97,11 @@ export function parseSearch(value) {
         .replace(/\b(ssd|hdd|emmc)\b/, type => { q.drive = type; return ' '; })
         .replace(/\b(?:ke liye|mujhe|chahiye|ka|ke|ki|mein|me|with|for|please|buy|show|refurbished|pre owned)\b/g, ' ');
     q.terms = [...new Set(words(text))];
+    const inferred = semanticTerms(q.terms);
+    if (inferred) {
+        q.intent = combineIntent(q.intent, inferred.intent);
+        q.terms = inferred.terms;
+    }
     // Strip articles only after grade expressions (including Grade A) are parsed.
     if (q.intent) q.terms = q.terms.filter(t => t !== 'a');
     q.cpu = q.terms.find(t => /^i[3579]$/.test(t));
@@ -125,6 +142,12 @@ function documentFor(product) {
 }
 
 function eligible(o, q) {
+    if ((q.gpu || q.dedicated) && /\b(?:without|missing|faulty|not working|no gpu)\b/i.test(o.gpu)) return false;
+    if (q.dedicated && !gamingGraphics(o.gpu) && graphicsClass(o.gpu) !== 'dedicated') return false;
+    if (q.gpu) {
+        const listed = ' ' + words(normalize(o.gpu)).join(' ') + ' ';
+        if (!listed.includes(' ' + q.gpu.join(' ') + ' ')) return false;
+    }
     if (o.stock < q.units || o.price < q.min || (q.strictMin && o.price === q.min) ||
         o.price > q.max || (!q.inclusive && o.price === q.max)) return false;
     // A shared marketing title must not override a known variant specification.
@@ -139,11 +162,16 @@ function eligible(o, q) {
     return true;
 }
 
+// Generic category words carry the same weight whether they occur in
+// the title or only in the category field. Preserve exact model priority.
+const categoryWords = new Set(['laptop', 'desktop', 'macbook', 'phone', 'monitor']);
+
 function relevance(doc, tokens, q, suggest) {
-    let score = q.terms.length && doc.title === q.terms.join(' ') ? 500 : 0;
+    const specific = q.terms.some(term => !categoryWords.has(term));
+    let score = specific && doc.title === q.terms.join(' ') ? 500 : 0;
     for (const term of q.terms) {
         if (tokens.has(term)) {
-            score += doc.model.has(term) ? 40 : doc.brand === term ? 25 : 15;
+            score += categoryWords.has(term) ? 15 : doc.model.has(term) ? 40 : doc.brand === term ? 25 : 15;
         } else if (suggest && term === q.terms.at(-1) && [...tokens].some(t => t.startsWith(term))) {
             score += 6;
         } else if ([...tokens].some(t => near(term, t))) {
@@ -181,6 +209,7 @@ export function rankMatches(products, intent) {
     return products.map(p => {
         const { selected, points, reasons, qualified } = preferredOffers(p.offers, intent, p.model);
         const product = summarize(p, selected);
+        if (intent.gaming) product.graphicsLabel = selected[0].gpu || 'GPU not listed';
         return { points, product: { ...product, fit: { points, reasons, qualified } } };
     }).sort((a, b) => Number(b.product.fit.qualified) - Number(a.product.fit.qualified) || b.points - a.points || a.product.startingPrice - b.product.startingPrice)
         .map(hit => hit.product);

@@ -254,3 +254,12 @@ test('title fallback does not replace a specific variant processor', () => {
     assert.ok(p.fit.reasons.includes('Core i5'));
     assert.ok(!p.fit.reasons.join(' ').includes('i7'));
 });
+
+test('generic laptop searches do not favour the word Notebook in product titles', () => {
+    const notebook = bundle('one', 'HP', 'HP Notebook 15s', [[1, 39399, 'OPEN BOX', '8GB', '512GB SSD', 'Ryzen 3']]);
+    const more = bundle('many', 'HP', 'HP EliteBook 840', [[12, 33500, 'B', '16GB', '512GB SSD', 'Core i5']]);
+    for (const query of ['laptop', 'notebook', 'HP laptop']) {
+        assert.deepEqual(searchProducts([notebook, more], query).map(p => p.id), ['many', 'one']);
+    }
+    assert.deepEqual(searchProducts([notebook, more], 'HP notebook 15s').map(p => p.id), ['one']);
+});

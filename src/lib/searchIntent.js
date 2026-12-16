@@ -1,5 +1,6 @@
 // Use cases are preferences. Explicit specs, budget, grade and units remain mandatory.
 const profiles = [
+    { name: 'Gaming', pattern: /\b(?:gaming|gamming|gamers?|play(?:ing)? games|games? khelne|games)\b/g, ram: 16, disk: 512, graphics: true, gaming: true },
     { name: 'Coding', pattern: /\b(?:coding|programming|developers?|web development|software development|web dev|vs code|coders?)\b/g, ram: 16, disk: 512 },
     { name: 'Video editing', pattern: /\b(?:video editing|editing videos|premiere pro|davinci resolve)\b/g, ram: 16, disk: 512, graphics: true },
     { name: 'Office', pattern: /\b(?:office work|office use|office|excel|accounting|accountants?|tally|work from home|wfh)\b/g, ram: 8, disk: 256 },
@@ -7,6 +8,10 @@ const profiles = [
 ];
 
 export function extractIntent(text) {
+    // Keep accessory and phone searches in their own categories.
+    if (/\b(?:monitor|phone|keyboard|mouse|headset)\b/.test(text) && /\bgaming\b/.test(text)) {
+        return { text: text.replace(/\b(?:best|gaming)\b/g, ' ') };
+    }
     const intents = [];
     for (const profile of profiles) {
         text = text.replace(profile.pattern, () => {
@@ -22,6 +27,7 @@ export function extractIntent(text) {
         ram: Math.max(...intents.map(p => p.ram)),
         disk: Math.max(...intents.map(p => p.disk)),
         graphics: intents.some(p => p.graphics),
+        gaming: intents.some(p => p.gaming),
     } };
 }
 
@@ -70,6 +76,13 @@ function processorEvidence(o, title) {
     return { ...o, processor: parts[0] + (gen ? ' Gen ' + gen : ''), cpuGeneration: gen };
 }
 
+// Use a named GPU on the actual offer. A model title alone cannot verify
+// graphics on a refurbished configuration. No FPS or game support is inferred.
+export function gamingGraphics(value) {
+    return /\b(?:(?:rtx|gtx|rx)[ -]?\d{3,4}|arc\s+[ab]\d{3})[a-z]{0,3}\b/i.test(value || '') &&
+        !/\b(?:quadro|no gpu|without|missing|faulty|not working)\b/i.test(value);
+}
+
 function evaluate(o, intent, title) {
     const ram = o.ramGB || 0;
     const drives = o.drives || [];
@@ -82,15 +95,16 @@ function evaluate(o, intent, title) {
     if (ssd) points += 25;
     if (fastDisk) points += 10;
     points += cpu + (conditionAdjustment.get(o.condition) ?? 0);
-    if (intent.graphics && gpu === 'dedicated') points += 30;
+    const graphicsFit = intent.gaming ? gamingGraphics(o.gpu) : gpu === 'dedicated';
+    if (intent.graphics && graphicsFit) points += intent.gaming ? 70 : 30;
 
     const reasons = [];
     if (ram) reasons.push(ram + 'GB RAM');
     const disk = drives.find(d => d.type === 'SSD' && d.capacityGB > 0);
     if (ssd) reasons.push(disk ? disk.capacityGB + 'GB SSD' : 'SSD storage');
     if (cpu) reasons.push(evidence.processor || evidence.cpuFamily);
-    if (intent.graphics && gpu === 'dedicated') reasons.push(o.gpu);
-    const qualified = ram >= intent.ram && ssd && (!intent.graphics || gpu === 'dedicated');
+    if (intent.graphics && graphicsFit) reasons.push(o.gpu);
+    const qualified = ram >= intent.ram && ssd && (!intent.graphics || graphicsFit);
     return { points, reasons, qualified };
 }
 

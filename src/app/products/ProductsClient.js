@@ -2,10 +2,12 @@
 
 import React, { useState, useMemo, useCallback } from 'react';
 import { useSearchParams, useRouter, usePathname } from 'next/navigation';
+import { useSearchTracking } from '@/lib/searchTracking';
 import { FilterSidebar } from '@/components/module/Products/Components/FilterSidebar';
 import { ProductToolbar } from '@/components/module/Products/Components/ProductToolbar';
 import { SearchPicks } from '@/components/module/Products/Components/SearchPicks';
 import { splitPicks, alternatives } from '@/lib/searchPicks';
+import { WorkloadHint } from '@/components/module/Products/Components/WorkloadHint';
 import { ProductGrid } from '@/components/module/Products/Components/ProductGrid';
 import { CategoryStrip } from '@/components/module/Products/Components/CategoryStrip';
 import { BannerCarousel } from '@/components/module/Products/Components/BannerCarousel';
@@ -82,7 +84,15 @@ export default function ProductsClient({ initialProducts = [], initialBanners = 
     }, [results, filters]);
 
     const filteredAndSortedProducts = useMemo(
-        () => sort === 'relevance' ? rankMatches(matchingProducts(), intent) : sortProducts(matchingProducts(), sort),
+        () => {
+            const matches = matchingProducts();
+            if (sort === 'relevance') return rankMatches(matches, intent);
+            const sorted = sortProducts(matches, sort);
+            if (!intent?.gaming) return sorted;
+            return sorted.map(p => ({
+                ...p, graphicsLabel: p.offers.find(o => o.price === p.startingPrice)?.gpu || 'GPU not listed',
+            }));
+        },
         [matchingProducts, sort, intent]
     );
 
@@ -92,6 +102,12 @@ export default function ProductsClient({ initialProducts = [], initialBanners = 
         if (loading || !searching || filteredAndSortedProducts.length) return [];
         return alternatives(products, filters, results);
     }, [loading, searching, filteredAndSortedProducts, products, filters, results]);
+
+    const tracking = useSearchTracking({
+        term: filters.search, picks, rest,
+        ready: !loading && (hasProductSnapshot || products.length > 0),
+        filterKey: JSON.stringify(filters),
+    });
 
     const uniqueCategories = useMemo(() => [...new Set(products.map(p => p.category).filter(Boolean))].sort(), [products]);
     const uniqueBrands = useMemo(() => [...new Set(products.map(p => p.brand).filter(Boolean))].sort(), [products]);
@@ -137,7 +153,7 @@ export default function ProductsClient({ initialProducts = [], initialBanners = 
                     resultCount={filteredAndSortedProducts.length}
                 />
 
-                <div className="flex-1 min-w-0 flex flex-col gap-3.5">
+                <div className="flex-1 min-w-0 flex flex-col gap-3.5" onClickCapture={tracking.capture}>
                     <ProductToolbar
                         count={filteredAndSortedProducts.length}
                         loading={loading}
@@ -151,6 +167,25 @@ export default function ProductsClient({ initialProducts = [], initialBanners = 
                         view={view}
                         setView={setView}
                     />
+                    {process.env.NEXT_PUBLIC_WORKLOAD_HINTS === 'true' && searching && !loading &&
+                        !results.length && products.length > 0 && (
+                            <WorkloadHint products={products} filters={filters} onChoose={value => {
+                                tracking.alternative('search');
+                                handleSearch(value);
+                            }} />
+                        )}
+                    {intent?.semantic && sort === 'relevance' && rest.length > 0 && !picks.length && !intent.gaming && (
+                        <p className="text-sm text-gray-700">No top picks for this workload. These alternatives match your filters. Check software requirements before ordering.</p>
+                    )}
+                    {intent?.gaming && sort !== 'relevance' && !loading && rest.length > 0 && (
+                        <p className="text-sm text-gray-600">Showing matching models. Sort by relevance to see gaming picks.</p>
+                    )}
+                    {intent?.gaming && sort === 'relevance' && !loading && !picks.length && rest.length > 0 && (
+                        <div role="status" className="rounded-xl bg-amber-50 p-4 text-sm text-amber-950">
+                            <strong>No confirmed gaming picks for this search.</strong>
+                            <p className="mt-1">The alternatives below match your other requirements. Check the GPU and game requirements before buying.</p>
+                        </div>
+                    )}
                     {!!picks.length && <SearchPicks picks={picks} intent={intent} />}
                     {!!picks.length && !!rest.length && (
                         <h2 className="mt-2 text-base font-semibold">Other matching models ({rest.length})</h2>
@@ -161,7 +196,7 @@ export default function ProductsClient({ initialProducts = [], initialBanners = 
                             <p className="text-sm text-gray-600">Change one requirement to see available models.</p>
                             <div className="flex flex-wrap gap-2">
                                 {options.map(option => (
-                                    <button key={option.key} type="button" onClick={() => updateUrlParams(option.key, option.value)}
+                                    <button key={option.key} type="button" onClick={() => { tracking.alternative(option.key); updateUrlParams(option.key, option.value); }}
                                         className="rounded-full bg-green-50 border border-green-200 text-green-900 text-sm px-4 py-2 hover:bg-green-100">
                                         {option.label} ({option.count})
                                     </button>

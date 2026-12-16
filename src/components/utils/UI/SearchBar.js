@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Search, X, ArrowUpRight } from 'lucide-react';
 import { useDashboard } from '../Context/DashboardContext';
 import { suggestions, searchUrl } from '@/lib/productSearch';
+import { suggestionClick } from '@/lib/searchTracking';
 import { productPath } from '@/lib/slug';
 
 const emptyParams = new URLSearchParams();
@@ -31,6 +32,7 @@ function SearchInput({ initial, path, params, onSearch, className = '' }) {
     }
 
     function navigate(product) {
+        if (product) suggestionClick(term, product, items);
         close();
         input.current?.blur();
         onSearch?.();
@@ -89,7 +91,7 @@ function SearchInput({ initial, path, params, onSearch, className = '' }) {
                                 <div className="min-w-0 flex-1">
                                     <div className="truncate text-sm font-semibold text-gray-900">{product.model}</div>
                                     <div className="truncate text-xs text-gray-600">
-                                        {[product.baseSpecs.ram, product.baseSpecs.storage, product.availableConditions.join(' / '),
+                                        {[product.graphicsLabel, product.baseSpecs.ram, product.baseSpecs.storage, product.availableConditions.join(' / '),
                                             product.totalStock + ' in stock'].filter(Boolean).join(' · ')}
                                     </div>
                                 </div>
