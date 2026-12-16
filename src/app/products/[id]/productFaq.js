@@ -1,5 +1,5 @@
 import { EXT_WARRANTY_MONTHS, EXT_WARRANTY_RATE, isWarrantyEligible } from '@/lib/warranty';
-import { MIN_ORDER_UNITS, BULK_DISCOUNT_MIN_UNITS, BULK_DISCOUNT_RATE } from '@/lib/pricing';
+import { BULK_DISCOUNT_MIN_UNITS, BULK_DISCOUNT_RATE } from '@/lib/pricing';
 
 // Questions shown on every product page (and published as FAQ schema).
 // Answers are taken from the Warranty, Return and Shipping policy pages —
@@ -19,7 +19,7 @@ const BASE_FAQ = [
     },
     {
         q: 'Is there a minimum order or a bulk discount?',
-        a: `The minimum order is ${MIN_ORDER_UNITS} units. Orders of ${BULK_DISCOUNT_MIN_UNITS} or more units get an automatic ${BULK_DISCOUNT_RATE * 100}% discount on the devices.`,
+        a: `You can order a single device. Orders of ${BULK_DISCOUNT_MIN_UNITS} or more units get an automatic ${BULK_DISCOUNT_RATE * 100}% discount on the devices.`,
     },
     {
         q: 'Will I get a GST invoice?',

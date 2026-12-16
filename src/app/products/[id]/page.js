@@ -1,4 +1,4 @@
-import { notFound, permanentRedirect } from 'next/navigation';
+import { notFound, permanentRedirect, redirect } from 'next/navigation';
 import { findBundle, getProductBundles, getUnitsForModel } from '@/lib/server/inventory';
 import { getPriceTier } from '@/lib/server/session';
 import { SITE_URL, SITE_NAME, BASE_OPEN_GRAPH, DEFAULT_OG_IMAGE, withBrand } from '@/lib/site';
@@ -40,7 +40,7 @@ export async function generateMetadata({ params }) {
     };
 }
 
-export default async function ProductPage({ params }) {
+export default async function ProductPage({ params, searchParams }) {
     const { id } = await params;
     // If the inventory service is down this throws and app/error.js is shown,
     // instead of a misleading 404 that could get the page dropped from Google.
@@ -48,8 +48,16 @@ export default async function ProductPage({ params }) {
     const product = await findBundle(id, tier);
     if (!product) notFound();
 
+    const variant = (await searchParams)?.variant;
+    const initialVariant = typeof variant === 'string' && /^[a-f0-9]{24}$/.test(variant) ? variant : '';
     // Old URLs used the raw model name; send them to the clean slug (301-equivalent).
-    if (decodeURIComponent(id) !== product.slug) permanentRedirect(`/products/${product.slug}`);
+    if (decodeURIComponent(id) !== product.slug) {
+        const target = '/products/' + product.slug;
+        const offer = initialVariant || product.legacyVariant;
+        // Offer links depend on current stock and the buyer's price tier.
+        if (offer) redirect(target + '?variant=' + offer);
+        permanentRedirect(target);
+    }
 
     const [units, bundles] = await Promise.all([
         getUnitsForModel(product.id, tier).catch(() => []),
@@ -105,7 +113,7 @@ export default async function ProductPage({ params }) {
     return (
         <>
             <JsonLd data={[productSchema, breadcrumbSchema, faqSchema(product.category)]} />
-            <ProductDetailClient product={product} initialUnits={units} related={related} />
+            <ProductDetailClient key={product.slug + initialVariant} initialVariant={initialVariant} product={product} initialUnits={units} related={related} />
         </>
     );
 }

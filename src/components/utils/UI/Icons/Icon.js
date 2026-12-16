@@ -2,13 +2,13 @@ import React from 'react';
 
 export const Icon = ({ type, className = 'w-6 h-6' }) => {
   const icons = {
-    'networking': (  <g strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}>    <path d="M15.686 15A14.5 14.5 0 0 1 12 22a14.5 14.5 0 0 1 0-20 10 10 0 1 0 9.542 13" />    <path d="M2 12h8.5" />    <path d="M20 6V4a2 2 0 1 0-4 0v2" />    <rect width="8" height="5" x="14" y="6" rx="1" />  </g>),
-    'monitor': (  <g strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}>    <rect width="20" height="14" x="2" y="3" rx="2" />    <line x1="8" x2="16" y1="21" y2="21" />    <line x1="12" x2="12" y1="17" y2="21" />  </g>),
-    'tablets': (  <g strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}>    <rect width="10" height="14" x="3" y="8" rx="2" />    <path d="M5 4a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2h-2.4" />    <path d="M8 18h.01" />  </g>),
-    'storage': (  <g strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}>    <ellipse cx="12" cy="5" rx="9" ry="3" />    <path d="M3 5V19A9 3 0 0 0 21 19V5" />    <path d="M3 12A9 3 0 0 0 21 12" />  </g>),
-    'components': (  <path    strokeLinecap="round"    strokeLinejoin="round"    strokeWidth={2}    d="M15.39 4.39a1 1 0 0 0 1.68-.474 2.5 2.5 0 1 1 3.014 3.015 1 1 0 0 0-.474 1.68l1.683 1.682a2.414 2.414 0 0 1 0 3.414L19.61 15.39a1 1 0 0 1-1.68-.474 2.5 2.5 0 1 0-3.014 3.015 1 1 0 0 1 .474 1.68l-1.683 1.682a2.414 2.414 0 0 1-3.414 0L8.61 19.61a1 1 0 0 0-1.68.474 2.5 2.5 0 1 1-3.014-3.015 1 1 0 0 0 .474-1.68l-1.683-1.682a2.414 2.414 0 0 1 0-3.414L4.39 8.61a1 1 0 0 1 1.68.474 2.5 2.5 0 1 0 3.014-3.015 1 1 0 0 1-.474-1.68l1.683-1.682a2.414 2.414 0 0 1 3.414 0z"  />), 
-    'keyboards': (  <g strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}>    <rect width="20" height="16" x="2" y="4" rx="2" />    <path d="M10 8h.01" />    <path d="M12 12h.01" />    <path d="M14 8h.01" />    <path d="M16 12h.01" />    <path d="M18 8h.01" />    <path d="M6 8h.01" />    <path d="M7 16h10" />    <path d="M8 12h.01" />  </g>),
-    'accessories': (  <g strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}>    <path d="M2 20h20" />    <path d="m9 10 2 2 4-4" />    <rect x="3" y="4" width="18" height="12" rx="2" />  </g>),
+    'networking': (<g strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}>    <path d="M15.686 15A14.5 14.5 0 0 1 12 22a14.5 14.5 0 0 1 0-20 10 10 0 1 0 9.542 13" />    <path d="M2 12h8.5" />    <path d="M20 6V4a2 2 0 1 0-4 0v2" />    <rect width="8" height="5" x="14" y="6" rx="1" />  </g>),
+    'monitor': (<g strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}>    <rect width="20" height="14" x="2" y="3" rx="2" />    <line x1="8" x2="16" y1="21" y2="21" />    <line x1="12" x2="12" y1="17" y2="21" />  </g>),
+    'tablets': (<g strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}>    <rect width="10" height="14" x="3" y="8" rx="2" />    <path d="M5 4a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2h-2.4" />    <path d="M8 18h.01" />  </g>),
+    'storage': (<g strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}>    <ellipse cx="12" cy="5" rx="9" ry="3" />    <path d="M3 5V19A9 3 0 0 0 21 19V5" />    <path d="M3 12A9 3 0 0 0 21 12" />  </g>),
+    'components': (<path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.39 4.39a1 1 0 0 0 1.68-.474 2.5 2.5 0 1 1 3.014 3.015 1 1 0 0 0-.474 1.68l1.683 1.682a2.414 2.414 0 0 1 0 3.414L19.61 15.39a1 1 0 0 1-1.68-.474 2.5 2.5 0 1 0-3.014 3.015 1 1 0 0 1 .474 1.68l-1.683 1.682a2.414 2.414 0 0 1-3.414 0L8.61 19.61a1 1 0 0 0-1.68.474 2.5 2.5 0 1 1-3.014-3.015 1 1 0 0 0 .474-1.68l-1.683-1.682a2.414 2.414 0 0 1 0-3.414L4.39 8.61a1 1 0 0 1 1.68.474 2.5 2.5 0 1 0 3.014-3.015 1 1 0 0 1-.474-1.68l1.683-1.682a2.414 2.414 0 0 1 3.414 0z" />),
+    'keyboards': (<g strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}>    <rect width="20" height="16" x="2" y="4" rx="2" />    <path d="M10 8h.01" />    <path d="M12 12h.01" />    <path d="M14 8h.01" />    <path d="M16 12h.01" />    <path d="M18 8h.01" />    <path d="M6 8h.01" />    <path d="M7 16h10" />    <path d="M8 12h.01" />  </g>),
+    'accessories': (<g strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}>    <path d="M2 20h20" />    <path d="m9 10 2 2 4-4" />    <rect x="3" y="4" width="18" height="12" rx="2" />  </g>),
     'workstations': (<g strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}>  <rect x="2" y="3" width="20" height="14" rx="2" />  <path d="M11 13a3 3 0 1 1 2.83-4H14a2 2 0 0 1 0 4z" />  <path d="M12 17v4M8 21h8" /></g>),
     'chevron-down': <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />,
     'chevron-right': <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />,
@@ -45,10 +45,10 @@ export const Icon = ({ type, className = 'w-6 h-6' }) => {
     'shopping-cart': <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />,
     'trash': <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />,
     'shield': <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />,
-    'settings': (  <g strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}>    <circle cx="12" cy="12" r="3" />    <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-2 2 2 2 0 01-2-2v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 01-2-2 2 2 0 012-2h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 012-2 2 2 0 012 2v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 0 2 2 0 010 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 012 2 2 2 0 01-2 2h-.09a1.65 1.65 0 00-1.51 1z" />  </g>),
-    'globe': (  <g strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}>    <circle cx="12" cy="12" r="10" />    <path d="M2 12h20" />    <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />  </g>),
-    'award': (  <g strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}>    <circle cx="12" cy="8" r="7" />    <polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88" />  </g>),
-    'leaf': (  <g strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}>    <path d="M11 20A7 7 0 014 13v-5a2 2 0 012-2h5a7 7 0 017 7v5a2 2 0 01-2 2h-5a7 7 0 01-7-7z" />    <path d="M11 20v-6" />  </g>)
+    'settings': (<g strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}>    <circle cx="12" cy="12" r="3" />    <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-2 2 2 2 0 01-2-2v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 01-2-2 2 2 0 012-2h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 012-2 2 2 0 012 2v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 0 2 2 0 010 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 012 2 2 2 0 01-2 2h-.09a1.65 1.65 0 00-1.51 1z" />  </g>),
+    'globe': (<g strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}>    <circle cx="12" cy="12" r="10" />    <path d="M2 12h20" />    <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />  </g>),
+    'award': (<g strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}>    <circle cx="12" cy="8" r="7" />    <polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88" />  </g>),
+    'leaf': (<g strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}>    <path d="M11 20A7 7 0 014 13v-5a2 2 0 012-2h5a7 7 0 017 7v5a2 2 0 01-2 2h-5a7 7 0 01-7-7z" />    <path d="M11 20v-6" />  </g>)
   };
 
   const selectedIcon = icons[type];
@@ -56,16 +56,16 @@ export const Icon = ({ type, className = 'w-6 h-6' }) => {
   // Fallback in case a missing type is passed
   if (!selectedIcon) {
     console.warn(`Icon type "${type}" not found.`);
-    return null; 
+    return null;
   }
 
   return (
-    <svg 
-      xmlns="http://www.w3.org/2000/svg" 
-      className={className} 
-      fill={type === 'star-solid' ? "currentColor" : "none"} 
-      viewBox="0 0 24 24" 
-      stroke="currentColor" 
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      className={className}
+      fill={type === 'star-solid' ? "currentColor" : "none"}
+      viewBox="0 0 24 24"
+      stroke="currentColor"
       strokeWidth={type === 'star-solid' ? 0 : 1.5}
     >
       {type === 'star-solid' ? (

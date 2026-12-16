@@ -21,7 +21,7 @@ const SELLER = [
 
 /**
  * Amazon-style buy box: price, delivery check, quantity, bulk tiers,
- * warranty add-on, order-minimum meter and CTAs.
+ * warranty add-on, bulk discount meter and CTAs.
  * Wraps into two columns when it is given a full-width row.
  */
 export default function BuyBox({
@@ -43,10 +43,11 @@ export default function BuyBox({
     const bulk = orderUnits >= BULK_DISCOUNT_MIN_UNITS;
     const unitPrice = bulk ? price * (1 - BULK_DISCOUNT_RATE) : price;
     const meterPct = Math.min(100, (orderUnits / BULK_DISCOUNT_MIN_UNITS) * 100);
-    const meterTone = bulk ? 'bg-[#2E8B57]' : orderUnits >= MIN_ORDER_UNITS ? 'bg-[#4CAF7D]' : 'bg-gradient-to-r from-[#F2A93B] to-[#F7C863]';
-    const meterMsg = orderUnits < MIN_ORDER_UNITS
-        ? `Add ${MIN_ORDER_UNITS - orderUnits} more to reach the ${MIN_ORDER_UNITS}-unit minimum`
-        : !bulk ? `${BULK_DISCOUNT_MIN_UNITS - orderUnits} more units unlock ${BULK_DISCOUNT_RATE * 100}% off` : `Bulk ${BULK_DISCOUNT_RATE * 100}% discount unlocked`;
+    const meterTone = bulk ? 'bg-[#2E8B57]' : 'bg-[#4CAF7D]';
+    const remaining = BULK_DISCOUNT_MIN_UNITS - orderUnits;
+    const meterMsg = bulk
+        ? `Bulk ${BULK_DISCOUNT_RATE * 100}% discount unlocked`
+        : `Add ${remaining} more ${remaining === 1 ? 'unit' : 'units'} for ${BULK_DISCOUNT_RATE * 100}% off`;
     const perUnitWarranty = warrantyPrice(price);
     const w = withWarranty;
 
@@ -162,9 +163,8 @@ export default function BuyBox({
                     <p className="flex justify-between text-xs font-semibold"><span>{meterMsg}</span><span className="text-gray-500">{orderUnits}/{BULK_DISCOUNT_MIN_UNITS}</span></p>
                     <div className="relative h-1.5 rounded-full bg-[#E3EBE6]">
                         <div className={`absolute inset-y-0 left-0 rounded-full ${meterTone}`} style={{ width: `${meterPct}%` }} />
-                        <div className="absolute -top-[3px] h-3 w-0.5 bg-[#0A1F14]" style={{ left: `${(MIN_ORDER_UNITS / BULK_DISCOUNT_MIN_UNITS) * 100}%` }} />
                     </div>
-                    <p className="flex justify-between text-[11px] text-gray-500"><span>In cart: {cartUnits}</span><span>{MIN_ORDER_UNITS} min order</span><span>{BULK_DISCOUNT_MIN_UNITS} bulk −{BULK_DISCOUNT_RATE * 100}%</span></p>
+                    <p className="flex justify-between text-[11px] text-gray-500"><span>In cart: {cartUnits}</span><span>{BULK_DISCOUNT_MIN_UNITS} bulk −{BULK_DISCOUNT_RATE * 100}%</span></p>
                 </div>
 
                 {isAuthenticated ? (

@@ -2,7 +2,7 @@ import { warrantyPrice } from './warranty';
 
 // Shared order maths, used by the browser (for display) and the server (for
 // the amount actually charged), so the two can never disagree.
-export const MIN_ORDER_UNITS = 5;
+export const MIN_ORDER_UNITS = 1;
 export const BULK_DISCOUNT_MIN_UNITS = 10;
 export const BULK_DISCOUNT_RATE = 0.03;
 

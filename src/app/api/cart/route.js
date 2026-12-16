@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { phpPost, isTrue } from '@/lib/server/php';
 import { getSessionUser, unauthorized, isRetailer } from '@/lib/server/session';
 import { getServerCart } from '@/lib/server/orders';
+import { scheduleConversion } from '@/lib/server/searchAnalytics';
+import { matchesSnapshot } from '@/lib/productConfiguration';
 import { getUnitsByIds } from '@/lib/server/inventory';
 
 const ACTIONS = new Set(['P', 'R', 'M']); // P = add, R = remove, M = decrement
@@ -48,10 +50,13 @@ export async function POST(request) {
             if (missing.length) {
                 return NextResponse.json({ success: false, message: 'Some units are no longer available.', unavailable: missing }, { status: 409 });
             }
+            if (!matchesSnapshot(ids, found, body.expected)) {
+                return NextResponse.json({ success: false, message: 'Configuration or price changed. Refresh and select units again.' }, { status: 409 });
+            }
             lines = ids.map((id) => {
                 const { unit, raw } = found.get(id);
                 const purchase = Number(raw.purchase_price) > 0 ? Number(raw.purchase_price) : unit.price * 0.7;
-                return { id, model_code: unit.model_code, condition: unit.condition, price: unit.price, purchase, seller: unit.seller_cod };
+                return { id, model_code: unit.model_code, condition: raw.Stock_Type || unit.condition, price: unit.price, purchase, seller: unit.seller_cod };
             });
         } else {
             // Removing: use what is already in this user's cart.
@@ -94,6 +99,10 @@ export async function POST(request) {
                     .catch(() => ({ id: line.productid, ok: false, message: 'Request failed' }))
             )
         );
+        if (action === 'P') {
+            const accepted = lines.filter((_, i) => results[i].ok).map(line => line.model_code);
+            await scheduleConversion('cart', accepted, user.crm_party_code);
+        }
         const failed = results.filter((r) => !r.ok);
         if (failed.length === 0) {
             return NextResponse.json({ success: true, message: results[0]?.message || 'Cart updated successfully' });

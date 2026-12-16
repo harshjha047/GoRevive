@@ -2,13 +2,19 @@
 
 import React, { useState, useMemo, useCallback } from 'react';
 import { useSearchParams, useRouter, usePathname } from 'next/navigation';
+import { useSearchTracking } from '@/lib/searchTracking';
 import { FilterSidebar } from '@/components/module/Products/Components/FilterSidebar';
 import { ProductToolbar } from '@/components/module/Products/Components/ProductToolbar';
+import { SearchPicks } from '@/components/module/Products/Components/SearchPicks';
+import { splitPicks, alternatives } from '@/lib/searchPicks';
+import { WorkloadHint } from '@/components/module/Products/Components/WorkloadHint';
 import { ProductGrid } from '@/components/module/Products/Components/ProductGrid';
 import { CategoryStrip } from '@/components/module/Products/Components/CategoryStrip';
 import { BannerCarousel } from '@/components/module/Products/Components/BannerCarousel';
 import { gradeColor, gradeLabel } from '@/components/module/Products/Components/ListingCard';
 import { useDashboard } from '@/components/utils/Context/DashboardContext';
+import { searchCandidates, parseSearch, rankMatches } from '@/lib/productSearch';
+import { selectOffers, cleanRam, gradeOf } from '@/lib/inventoryOffers';
 import { PRICE_SLOTS, SORT_OPTIONS, matchesAnySlot, sortProducts } from '@/lib/priceSlots';
 
 const VALID_SORTS = new Set(SORT_OPTIONS.map(o => o.id));
@@ -17,14 +23,14 @@ const GRADE_ORDER = ['A', 'B', 'C', 'D'];
 // TODO: confirm these one-liners against /grading before going live.
 const GRADE_NOTES = { A: 'Like new, no visible marks', B: 'Light signs of use', C: 'Visible wear, fully working', D: 'Heavy wear, fully working' };
 const FACETS = ['price', 'category', 'brand', 'grade', 'ram'];
-const ramOf = (p) => String(p.baseSpecs?.ram || '').trim();
+const ramsOf = (p) => (p.offers || []).map(o => o.ram);
 
 // All filter state lives in the URL (?category=&brand=&price=&grade=&ram=&sort=&search=),
 // so filtered views can be shared, bookmarked and linked to.
 export default function ProductsClient({ initialProducts = [], initialBanners = [] }) {
-    const { productData, isLoading } = useDashboard();
+    const { productData, hasProductSnapshot, isLoading } = useDashboard();
     // Server-rendered products show immediately; live data replaces them.
-    const products = productData.length > 0 ? productData : initialProducts;
+    const products = hasProductSnapshot ? productData : initialProducts;
     const loading = isLoading && products.length === 0;
 
     const searchParams = useSearchParams();
@@ -38,8 +44,8 @@ export default function ProductsClient({ initialProducts = [], initialBanners = 
         category: searchParams.getAll('category'),
         brand: searchParams.getAll('brand'),
         price: searchParams.getAll('price').filter(id => VALID_SLOTS.has(id)),
-        grade: searchParams.getAll('grade'),
-        ram: searchParams.getAll('ram'),
+        grade: searchParams.getAll('grade').filter(Boolean).map(gradeOf),
+        ram: searchParams.getAll('ram').filter(Boolean).map(cleanRam),
         search: searchParams.get('search') || '',
     }), [searchParams]);
 
@@ -69,30 +75,46 @@ export default function ProductsClient({ initialProducts = [], initialBanners = 
         router.replace(sort !== 'relevance' ? `${pathname}?sort=${sort}` : pathname, { scroll: false });
     }, [router, pathname, sort]);
 
-    // Does a product pass every filter except `except`? Used for the list itself
-    // and for honest per-option counts in the sidebar (each facet ignores itself).
-    const matches = useCallback((p, except) => {
-        const term = filters.search.toLowerCase();
-        if (term && !`${p.model} ${p.brand} ${p.category || ''}`.toLowerCase().includes(term)) return false;
-        if (except !== 'category' && filters.category.length && !filters.category.includes(p.category)) return false;
-        if (except !== 'brand' && filters.brand.length && !filters.brand.includes(p.brand)) return false;
-        if (except !== 'price' && filters.price.length && !matchesAnySlot(p.startingPrice, filters.price)) return false;
-        if (except !== 'grade' && filters.grade.length && !(p.availableConditions || []).some(g => filters.grade.includes(g))) return false;
-        if (except !== 'ram' && filters.ram.length && !filters.ram.includes(ramOf(p))) return false;
-        return true;
-    }, [filters]);
+    // Run the ranked search once. The grid and all facet counts share its eligible offers.
+    const intent = useMemo(() => parseSearch(filters.search).intent, [filters.search]);
+    const results = useMemo(() => searchCandidates(products, filters.search), [products, filters.search]);
+    const matchingProducts = useCallback((except) => {
+        const facets = { ...filters, search: '' };
+        return results.map(p => selectOffers(p, facets, except)).filter(Boolean);
+    }, [results, filters]);
 
     const filteredAndSortedProducts = useMemo(
-        () => sortProducts(products.filter(p => matches(p)), sort),
-        [products, matches, sort]
+        () => {
+            const matches = matchingProducts();
+            if (sort === 'relevance') return rankMatches(matches, intent);
+            const sorted = sortProducts(matches, sort);
+            if (!intent?.gaming) return sorted;
+            return sorted.map(p => ({
+                ...p, graphicsLabel: p.offers.find(o => o.price === p.startingPrice)?.gpu || 'GPU not listed',
+            }));
+        },
+        [matchingProducts, sort, intent]
     );
+
+    const { picks, rest } = useMemo(() => splitPicks(filteredAndSortedProducts), [filteredAndSortedProducts]);
+    const searching = Boolean(filters.search.trim());
+    const options = useMemo(() => {
+        if (loading || !searching || filteredAndSortedProducts.length) return [];
+        return alternatives(products, filters, results);
+    }, [loading, searching, filteredAndSortedProducts, products, filters, results]);
+
+    const tracking = useSearchTracking({
+        term: filters.search, picks, rest,
+        ready: !loading && (hasProductSnapshot || products.length > 0),
+        filterKey: JSON.stringify(filters),
+    });
 
     const uniqueCategories = useMemo(() => [...new Set(products.map(p => p.category).filter(Boolean))].sort(), [products]);
     const uniqueBrands = useMemo(() => [...new Set(products.map(p => p.brand).filter(Boolean))].sort(), [products]);
     // Conditions come straight from Stock_Type: letters first (A–D), then words like "Open Box".
     const uniqueGrades = useMemo(() => [...new Set(products.flatMap(p => p.availableConditions || []).filter(Boolean))]
         .sort((a, b) => ((GRADE_ORDER.indexOf(a) + 1) || 99) - ((GRADE_ORDER.indexOf(b) + 1) || 99) || String(a).localeCompare(String(b))), [products]);
-    const uniqueRams = useMemo(() => [...new Set(products.map(ramOf).filter(Boolean))].sort((a, b) => parseFloat(a) - parseFloat(b)), [products]);
+    const uniqueRams = useMemo(() => [...new Set(products.flatMap(ramsOf).filter(Boolean))].sort((a, b) => parseFloat(a) - parseFloat(b)), [products]);
 
     const categoryTiles = useMemo(() => uniqueCategories.map(name => ({
         name,
@@ -100,25 +122,25 @@ export default function ProductsClient({ initialProducts = [], initialBanners = 
     })), [uniqueCategories, products]);
 
     const sections = useMemo(() => {
-        const base = Object.fromEntries(FACETS.map(f => [f, products.filter(p => matches(p, f))]));
+        const base = Object.fromEntries(FACETS.map(f => [f, matchingProducts(f)]));
         const build = (key, values, { label = v => v, test, color, sub }) => values
             .map(v => ({ value: v, label: label(v), count: base[key].filter(p => test(p, v)).length, checked: filters[key].includes(v), color: color?.(v), sub: sub?.(v) }))
             .filter(o => o.count > 0 || o.checked); // hide empty options unless already selected
         return [
-            { key: 'price', title: 'Price', options: build('price', PRICE_SLOTS.map(s => s.id), { label: id => PRICE_SLOTS.find(s => s.id === id).label, test: (p, v) => matchesAnySlot(p.startingPrice, [v]) }) },
+            { key: 'price', title: 'Price', options: build('price', PRICE_SLOTS.map(s => s.id), { label: id => PRICE_SLOTS.find(s => s.id === id).label, test: (p, v) => p.offers.some(o => matchesAnySlot(o.price, [v])) }) },
             { key: 'category', title: 'Category', options: build('category', uniqueCategories, { test: (p, v) => p.category === v }) },
             { key: 'brand', title: 'Brand', options: build('brand', uniqueBrands, { test: (p, v) => p.brand === v }) },
             { key: 'grade', title: 'Condition grade', options: build('grade', uniqueGrades, { label: gradeLabel, test: (p, v) => (p.availableConditions || []).includes(v), color: gradeColor, sub: g => GRADE_NOTES[g] }) },
-            { key: 'ram', title: 'RAM', options: build('ram', uniqueRams, { test: (p, v) => ramOf(p) === v }) },
+            { key: 'ram', title: 'RAM', options: build('ram', uniqueRams, { test: (p, v) => ramsOf(p).includes(v) }) },
         ].filter(s => s.options.length > 0);
-    }, [products, matches, filters, uniqueCategories, uniqueBrands, uniqueGrades, uniqueRams]);
+    }, [matchingProducts, filters, uniqueCategories, uniqueBrands, uniqueGrades, uniqueRams]);
 
     const activeFilterCount = filters.category.length + filters.brand.length + filters.price.length + filters.grade.length + filters.ram.length + (filters.search ? 1 : 0);
 
     return (
         <>
             <CategoryStrip categories={categoryTiles} active={filters.category} onPick={pickCategory} />
-            <BannerCarousel initialBanners={initialBanners} />
+            {!searching && <BannerCarousel initialBanners={initialBanners} />}
 
             <div className="flex gap-5 items-start">
                 <FilterSidebar
@@ -131,8 +153,11 @@ export default function ProductsClient({ initialProducts = [], initialBanners = 
                     resultCount={filteredAndSortedProducts.length}
                 />
 
-                <div className="flex-1 min-w-0 flex flex-col gap-3.5">
+                <div className="flex-1 min-w-0 flex flex-col gap-3.5" onClickCapture={tracking.capture}>
                     <ProductToolbar
+                        count={filteredAndSortedProducts.length}
+                        loading={loading}
+                        intent={sort === 'relevance' ? intent : undefined}
                         filters={filters}
                         sort={sort}
                         setSort={handleSort}
@@ -142,12 +167,51 @@ export default function ProductsClient({ initialProducts = [], initialBanners = 
                         view={view}
                         setView={setView}
                     />
-                    <ProductGrid
-                        products={filteredAndSortedProducts}
-                        loading={loading}
-                        clearAllFilters={clearAllFilters}
-                        view={view}
-                    />
+                    {process.env.NEXT_PUBLIC_WORKLOAD_HINTS === 'true' && searching && !loading &&
+                        !results.length && products.length > 0 && (
+                            <WorkloadHint products={products} filters={filters} onChoose={value => {
+                                tracking.alternative('search');
+                                handleSearch(value);
+                            }} />
+                        )}
+                    {intent?.semantic && sort === 'relevance' && rest.length > 0 && !picks.length && !intent.gaming && (
+                        <p className="text-sm text-gray-700">No top picks for this workload. These alternatives match your filters. Check software requirements before ordering.</p>
+                    )}
+                    {intent?.gaming && sort !== 'relevance' && !loading && rest.length > 0 && (
+                        <p className="text-sm text-gray-600">Showing matching models. Sort by relevance to see gaming picks.</p>
+                    )}
+                    {intent?.gaming && sort === 'relevance' && !loading && !picks.length && rest.length > 0 && (
+                        <div role="status" className="rounded-xl bg-amber-50 p-4 text-sm text-amber-950">
+                            <strong>No confirmed gaming picks for this search.</strong>
+                            <p className="mt-1">The alternatives below match your other requirements. Check the GPU and game requirements before buying.</p>
+                        </div>
+                    )}
+                    {!!picks.length && <SearchPicks picks={picks} intent={intent} />}
+                    {!!picks.length && !!rest.length && (
+                        <h2 className="mt-2 text-base font-semibold">Other matching models ({rest.length})</h2>
+                    )}
+                    {!!options.length && (
+                        <section className="rounded-2xl border border-gray-200 bg-white p-5 space-y-3">
+                            <h2 className="font-bold text-gray-900">No exact matches</h2>
+                            <p className="text-sm text-gray-600">Change one requirement to see available models.</p>
+                            <div className="flex flex-wrap gap-2">
+                                {options.map(option => (
+                                    <button key={option.key} type="button" onClick={() => { tracking.alternative(option.key); updateUrlParams(option.key, option.value); }}
+                                        className="rounded-full bg-green-50 border border-green-200 text-green-900 text-sm px-4 py-2 hover:bg-green-100">
+                                        {option.label} ({option.count})
+                                    </button>
+                                ))}
+                            </div>
+                        </section>
+                    )}
+                    {!options.length && (rest.length > 0 || !picks.length) && (
+                        <ProductGrid
+                            products={rest}
+                            loading={loading}
+                            clearAllFilters={clearAllFilters}
+                            view={view}
+                        />
+                    )}
                 </div>
             </div>
 

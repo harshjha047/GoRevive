@@ -155,7 +155,7 @@ export default function CartPage() {
                                     <div className="flex-grow">
                                         <span className="text-xs font-black text-gray-400 uppercase tracking-widest">{group.brand}</span>
                                         <h2 className="text-lg font-bold text-[#0B2136] leading-tight">{group.model}</h2>
-                                        <p className="text-sm font-semibold text-[#1B5E3B] mt-1">{group.items.length} Units Selected • {formatCurrency(group.groupTotal)}</p>
+                                        <p className="text-sm font-semibold text-[#1B5E3B] mt-1">{group.items.length} {group.items.length === 1 ? 'Unit' : 'Units'} Selected • {formatCurrency(group.groupTotal)}</p>
                                     </div>
 
 

@@ -44,7 +44,7 @@ function Tile({ label, active, onClick, children }) {
             aria-pressed={active}
             className={`flex-shrink-0 w-[88px] flex flex-col items-center gap-1 px-1 pt-1.5 pb-2 rounded-t-[10px] border-b-2 hover:bg-[#FAFCFA] transition-colors ${active ? 'border-[#1B5E3B]' : 'border-transparent'}`}
         >
-            <span className="w-[46px] h-[46px] rounded-xl bg-white flex items-center justify-center overflow-hidden">{children}</span>
+            <span className="w-[46px] h-[46px] rounded-xl flex items-center justify-center overflow-hidden">{children}</span>
             <span className={`text-[12.5px] whitespace-nowrap ${active ? 'font-extrabold text-[#1B5E3B]' : 'font-semibold text-[#0A1A0E]'}`}>{label}</span>
         </button>
     );
@@ -54,7 +54,7 @@ export const CategoryStrip = memo(function CategoryStrip({ categories = [], acti
     if (categories.length === 0) return null;
     const isOnly = (name) => active.length === 1 && active[0] === name;
     return (
-        <nav aria-label="Categories" className="mb-3 bg-white border border-[#E3EBE6] rounded-[14px] shadow-[0_1px_3px_rgba(10,31,20,.05)] overflow-hidden">
+        <nav aria-label="Categories" className="mb-3  rounded-[14px] overflow-hidden">
             <div className="no-scrollbar flex gap-1 overflow-x-auto overflow-y-hidden px-4 pt-1.5 justify-start lg:justify-evenly">
                 <Tile label="All" active={active.length === 0} onClick={() => onPick(null)}>
                     <AllIcon images={categories.map(c => c.image).filter(Boolean).slice(0, 4)} />

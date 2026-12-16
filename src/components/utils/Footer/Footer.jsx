@@ -1,4 +1,5 @@
 import React from 'react';
+import { CookieSettings } from './CookieSettings';
 import Link from 'next/link';
 import { Icon } from '../UI/Icons/Icon';
 import { getProductBundles } from '@/lib/server/inventory';
@@ -66,6 +67,7 @@ export const Footer = async () => {
             <h2 className="font-semibold tracking-wider uppercase text-base">Legal</h2>
             <ul className="mt-4 space-y-2">
               <li><Link href="/privacy-policy" className="text-gray-400 hover:text-white">Privacy Policy</Link></li>
+              <li><CookieSettings /></li>
               <li><Link href="/shipping-policy" className="text-gray-400 hover:text-white">Shipping Policy</Link></li>
               <li><Link href="/return-policy" className="text-gray-400 hover:text-white">Return Policy</Link></li>
               <li><Link href="/cancellation-refund" className="text-gray-400 hover:text-white">Cancellation & Refund Policy </Link></li>

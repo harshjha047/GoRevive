@@ -11,6 +11,7 @@ import { withBrand, pluralize } from '@/lib/site';
 import { warrantyPrice, isWarrantyEligible } from '@/lib/warranty';
 
 import ImageGallery from './components/ImageGallery';
+import { configurationFor } from '@/lib/productConfiguration';
 import Configurator from './components/Configurator';
 import ConditionSelector from './components/ConditionSelector';
 import BuyBox from './components/BuyBox';
@@ -32,7 +33,7 @@ const PAGE_BG = {
 // Rendered by the server page (page.js) with the product and its units
 // already loaded, so the content is in the initial HTML for search engines
 // and nothing has to be fetched after the page appears.
-export default function ProductDetailClient({ product: baseProduct, initialUnits = [], related = [] }) {
+export default function ProductDetailClient({ product: baseProduct, initialUnits = [], initialVariant, related = [] }) {
     const router = useRouter();
     const { isAuthenticated } = useAuth();
     const { addToCart, addMultipleToCart, cartItems, cartCount = 0 } = useCart();
@@ -43,77 +44,34 @@ export default function ProductDetailClient({ product: baseProduct, initialUnits
     const [withWarranty, setWithWarranty] = useState(false);
     const [isAdding, setIsAdding] = useState(false);
 
-    // ---------- options ----------
+    const [variant, setVariant] = useState(initialVariant);
+    const choose = (id) => {
+        setVariant(id);
+        setQuickQty(1);
+    };
     const availableGrades = useMemo(() => [...new Set(familyUnits.map(u => u.condition))].sort(), [familyUnits]);
-
-    const { lowestPriceByGrade, stockByGrade } = useMemo(() => {
-        const low = {}, stock = {};
-        familyUnits.forEach(u => {
-            stock[u.condition] = (stock[u.condition] || 0) + 1;
-            if (u.price > 0 && (!low[u.condition] || u.price < low[u.condition])) low[u.condition] = u.price;
-        });
-        return { lowestPriceByGrade: low, stockByGrade: stock };
-    }, [familyUnits]);
-
-    const specOptions = useMemo(() => {
-        const options = {};
-        familyUnits.forEach(u => {
-            Object.entries(u.specs || {}).forEach(([key, value]) => {
-                if (!value || value === "/" || value === "N/A") return;
-                (options[key] ||= new Set()).add(String(value));
-            });
-        });
-        const varying = {};
-        // Only specs with a real choice become selectors; fixed ones show in Specifications.
-        Object.keys(options).forEach(key => { if (options[key].size > 1) varying[key] = [...options[key]].sort(); });
-        return varying;
-    }, [familyUnits]);
-
-    const defaultSpecs = useMemo(() => {
-        const initial = {};
-        Object.keys(specOptions).forEach(k => { initial[k] = specOptions[k][0]; });
-        return initial;
-    }, [specOptions]);
-
-    const [gradeChoice, setSelectedGrade] = useState(null);
-    const [specChoice, setSpecChoice] = useState(null);
-    const selectedGrade = gradeChoice ?? availableGrades[0] ?? null;
-    const selectedSpecs = specChoice ?? defaultSpecs;
-    const setSelectedSpecs = (updater) =>
-        setSpecChoice(prev => (typeof updater === 'function' ? updater(prev ?? defaultSpecs) : updater));
-
-    // ---------- matching units ----------
-    const matchingUnits = useMemo(() => familyUnits.filter(unit => {
-        if (unit.condition !== selectedGrade) return false;
-        for (const [key, selectedValue] of Object.entries(selectedSpecs)) {
-            if (unit.specs?.[key] && String(unit.specs[key]) !== selectedValue) return false;
-        }
-        return true;
-    }).sort((a, b) => a.price - b.price), [familyUnits, selectedGrade, selectedSpecs]);
-
-    const representativeUnit = matchingUnits[0] || familyUnits[0];
-
-    const availableMatchingUnits = useMemo(() => {
-        const cartIds = new Set((cartItems || []).map(item => String(item.product.id)));
-        return matchingUnits.filter(u => !cartIds.has(String(u.id)));
-    }, [matchingUnits, cartItems]);
-
-    const left = availableMatchingUnits.length;
+    const { selected: representativeUnit, options, grades, prices, matching: matchingUnits, unavailable } = useMemo(
+        () => configurationFor(familyUnits, variant, new Set(cartItems.map(item => String(item.product.id)))),
+        [familyUnits, variant, cartItems]
+    );
+    const selectedGrade = representativeUnit?.condition;
+    const left = unavailable ? 0 : matchingUnits.length;
     const qty = Math.max(1, Math.min(quickQty, left || 1));
-    const unitsToAdd = availableMatchingUnits.slice(0, qty);
+    const unitsToAdd = unavailable ? [] : matchingUnits.slice(0, qty);
     const devicesTotal = unitsToAdd.reduce((s, u) => s + u.price, 0);
     // The extended warranty is sold on laptops only.
     const warrantyOffered = isWarrantyEligible(baseProduct.category);
     const warrantyOn = warrantyOffered && withWarranty;
     const warrantyTotal = warrantyOn ? unitsToAdd.reduce((s, u) => s + warrantyPrice(u.price), 0) : 0;
 
-    const price = representativeUnit?.price || baseProduct.startingPrice || 0;
-    const mrp = representativeUnit?.mrp || baseProduct.mrp || 0;
+    const price = representativeUnit?.price || 0;
+    const mrp = representativeUnit?.mrp || 0;
     const hasDiscount = mrp > price && price > 0;
     const discountPct = hasDiscount ? Math.round(((mrp - price) / mrp) * 100) : 0;
     const savings = hasDiscount ? mrp - price : 0;
 
-    const loginHref = `/login?next=${encodeURIComponent(`/products/${baseProduct.slug}`)}`;
+    const selectedPath = '/products/' + baseProduct.slug + (variant ? '?variant=' + variant : '');
+    const loginHref = '/login?next=' + encodeURIComponent(selectedPath);
 
     const handleQuickAdd = async (redirect = false) => {
         if (!isAuthenticated) {
@@ -126,8 +84,10 @@ export default function ProductDetailClient({ product: baseProduct, initialUnits
         }
         setIsAdding(true);
         try {
-            if (qty === 1) await addToCart(unitsToAdd[0], { warranty: warrantyOn });
-            else await addMultipleToCart(unitsToAdd, { warranty: warrantyOn });
+            const result = qty === 1
+                ? await addToCart(unitsToAdd[0], { warranty: warrantyOn })
+                : await addMultipleToCart(unitsToAdd, { warranty: warrantyOn });
+            if (!result?.success) return;
             setQuickQty(1);
             if (redirect) router.push('/cart');
         } finally {
@@ -196,7 +156,7 @@ export default function ProductDetailClient({ product: baseProduct, initialUnits
                             <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
                                 <span className={`inline-flex items-center gap-1.5 font-bold ${stockTone}`}>
                                     <span aria-hidden="true" className={`h-2 w-2 rounded-full ${stockDot}`} />
-                                    {left === 0 ? 'Out of stock' : left <= 5 ? `Only ${left} left in this configuration` : 'In stock'}
+                                    {unavailable ? 'Review offer' : left === 0 ? 'Out of stock' : left <= 5 ? `Only ${left} left in this configuration` : 'In stock'}
                                 </span>
                                 <span className="text-gray-500">
                                     {familyUnits.length} {familyUnits.length === 1 ? 'unit' : 'units'} in all
@@ -228,23 +188,32 @@ export default function ProductDetailClient({ product: baseProduct, initialUnits
                             )}
                         </div>
 
+                        {unavailable && (
+                            <div role="status" className="text-sm text-amber-800">
+                                The requested offer has changed. Review the alternative shown above.
+                                {representativeUnit && (
+                                    <button type="button" className="ml-2 font-bold underline"
+                                        onClick={() => choose(representativeUnit.configuration)}>Use this offer</button>
+                                )}
+                            </div>
+                        )}
+                        <Configurator options={options} onChoose={choose} />
                         <ConditionSelector
                             selected={selectedGrade}
-                            onSelect={(g) => { setSelectedGrade(g); setQuickQty(1); }}
-                            pricesByGrade={lowestPriceByGrade}
-                            stockByGrade={stockByGrade}
+                            onSelect={g => choose(grades.get(g).variant)}
+                            pricesByGrade={Object.fromEntries([...grades].map(([g, v]) => [g, v.price]))}
+                            stockByGrade={Object.fromEntries([...grades].map(([g, v]) => [g, v.stock]))}
                             showPrices
                         />
-
-                        {Object.keys(specOptions).length > 0 && (
-                            <Configurator
-                                availableGrades={[]}
-                                specOptions={specOptions}
-                                selectedGrade={selectedGrade}
-                                setSelectedGrade={setSelectedGrade}
-                                selectedSpecs={selectedSpecs}
-                                setSelectedSpecs={setSelectedSpecs}
-                            />
+                        {prices.length > 1 && (
+                            <label className="text-sm font-semibold">Price per unit
+                                <select className="ml-3 rounded-lg border p-2" value={price}
+                                    onChange={e => choose(new Map(prices).get(Number(e.target.value)))}>
+                                    {prices.map(([amount]) => (
+                                        <option key={amount} value={amount}>{formatCurrency(amount)}</option>
+                                    ))}
+                                </select>
+                            </label>
                         )}
 
                         <div className="border-t border-gray-100 pt-4">
@@ -278,7 +247,7 @@ export default function ProductDetailClient({ product: baseProduct, initialUnits
 
                 <SectionNav items={pageLinks} />
 
-                <SerializedTable matchingUnits={matchingUnits} withWarranty={warrantyOn} grade={selectedGrade} />
+                <SerializedTable key={representativeUnit?.configuration} matchingUnits={unavailable ? [] : matchingUnits} withWarranty={warrantyOn} grade={selectedGrade} />
 
                 <div className="mt-4 flex flex-col gap-4 lg:flex-row lg:items-start">
                     <KeySpecs specs={representativeUnit?.specs} />

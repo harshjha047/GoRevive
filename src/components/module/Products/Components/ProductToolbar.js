@@ -2,12 +2,14 @@
 
 import { memo, useState } from 'react';
 import { PRICE_SLOTS, SORT_OPTIONS } from '@/lib/priceSlots';
-import { useDebouncedSearch } from '@/hooks/useDebouncedSearch';
 
 const slotLabel = (id) => PRICE_SLOTS.find(s => s.id === id)?.label || id;
 
 export const ProductToolbar = memo(function ProductToolbar({
     filters,
+    count,
+    loading,
+    intent,
     sort,
     setSort,
     handleSearch,
@@ -16,8 +18,6 @@ export const ProductToolbar = memo(function ProductToolbar({
     view,
     setView,
 }) {
-    // Typing updates the box instantly; the list filters 300ms after you stop.
-    const [term, setTerm] = useDebouncedSearch(filters.search, handleSearch, 300);
     const [menuOpen, setMenuOpen] = useState(false);
     const sortLabel = SORT_OPTIONS.find(o => o.id === sort)?.label || 'Relevance';
 
@@ -45,17 +45,16 @@ export const ProductToolbar = memo(function ProductToolbar({
     return (
         <div className="flex flex-col gap-3">
             <div className="flex items-center gap-3 flex-wrap bg-white border border-[#E3EBE6] rounded-[14px] shadow-[0_1px_3px_rgba(10,31,20,.05)] px-3 py-2.5">
-                <div className="relative flex-1 basis-[260px] min-w-[180px] lg:max-w-[520px]">
-                    <svg aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#7A8F82]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></svg>
-                    <label htmlFor="inventory-search" className="sr-only">Search inventory</label>
-                    <input
-                        id="inventory-search"
-                        type="search"
-                        placeholder="Search model, brand, processor"
-                        value={term}
-                        onChange={(e) => setTerm(e.target.value)}
-                        className="w-full h-[38px] pl-9 pr-3.5 rounded-full bg-[#F2F6F3] border border-transparent text-[13.5px] text-[#0A1A0E] outline-none focus:bg-white focus:border-[#4CAF7D] transition-colors"
-                    />
+                <div role="status" className="min-w-0 flex-1 px-2 text-sm text-gray-900">
+                    <span className="font-semibold">
+                        {loading ? 'Searching…' : count + (count === 1 ? ' model' : ' models')}
+                    </span>
+                    {intent && !loading && count > 0 && (
+                        <span className="block mt-0.5 text-xs text-[#4A6355]">
+                            {intent.name} · Prioritising {intent.ram}GB+ RAM and SSD storage
+                            {intent.graphics ? ' with a dedicated GPU' : ''}
+                        </span>
+                    )}
                 </div>
 
                 <div className="hidden lg:block relative ml-auto">

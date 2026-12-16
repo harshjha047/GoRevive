@@ -13,7 +13,11 @@ export const GRADE_INFO = {
 /** All four grades as cards with price and stock; grades without stock are disabled. */
 export default function ConditionSelector({ selected, onSelect, pricesByGrade = {}, stockByGrade = {}, showPrices }) {
     const inr = (n) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n).replace(/\s/g, '');
-    const current = GRADE_INFO[selected];
+    const infoByGrade = { ...GRADE_INFO };
+    for (const grade of Object.keys(stockByGrade)) {
+        if (!Object.hasOwn(infoByGrade, grade)) infoByGrade[grade] = { label: grade, note: '' };
+    }
+    const current = infoByGrade[selected];
     return (
         <fieldset>
             <div className="mb-2 flex items-baseline justify-between gap-3">
@@ -23,7 +27,7 @@ export default function ConditionSelector({ selected, onSelect, pricesByGrade = 
                 <Link href="/grading" className="whitespace-nowrap text-[13px] font-semibold text-[#1B5E3B] hover:underline">Grading guide</Link>
             </div>
             <div className="flex flex-wrap gap-2">
-                {Object.entries(GRADE_INFO).map(([g, info]) => {
+                {Object.entries(infoByGrade).map(([g, info]) => {
                     const stock = stockByGrade[g] || 0;
                     const active = g === selected;
                     return (
