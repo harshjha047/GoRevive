@@ -128,10 +128,10 @@ function documentFor(product) {
     const title = normalize(product.model);
     const model = new Set(words(title));
     const brand = normalize(product.brand);
-    const common = new Set([...model, ...words(normalize([brand, product.category, product.model_code].join(' ')))]);
+    const common = new Set([...model, ...words(normalize([brand, product.category].join(' ')))]);
     if (common.has('macbook')) common.add('laptop');
     const rows = product.offers.map(offer => {
-        const tokens = new Set([...common, ...words(normalize([offer.processor, offer.cpuFamily,
+        const tokens = new Set([...common, ...words(normalize([offer.model_code ?? product.model_code, offer.processor, offer.cpuFamily,
             offer.gpu, offer.os, offer.color, offer.display, offer.ram, offer.storage].join(' ')))]);
         if (offer.cpuGeneration) tokens.add('gen' + offer.cpuGeneration);
         return { offer, tokens };
@@ -151,8 +151,8 @@ function eligible(o, q) {
     if (o.stock < q.units || o.price < q.min || (q.strictMin && o.price === q.min) ||
         o.price > q.max || (!q.inclusive && o.price === q.max)) return false;
     // A shared marketing title must not override a known variant specification.
-    if (q.cpu && o.cpuFamily && o.cpuFamily !== q.cpu) return false;
-    if (q.generation && o.cpuGeneration && q.generation !== 'gen' + o.cpuGeneration) return false;
+    if (q.cpu && o.cpuFamily !== q.cpu) return false;
+    if (q.generation && q.generation !== 'gen' + o.cpuGeneration) return false;
     if (q.grade && o.condition !== q.grade) return false;
     if (q.ram != null && o.ramGB !== q.ram) return false;
     if (q.storage != null || q.drive) {

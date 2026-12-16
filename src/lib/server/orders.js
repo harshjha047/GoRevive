@@ -119,7 +119,7 @@ export async function createOrder(user, { addressId, gateway, warrantyIds = [] }
     const cartIds = new Set(items.filter((i) => i.product.warrantyEligible).map((i) => String(i.product.id)));
     const warranty = [...new Set((Array.isArray(warrantyIds) ? warrantyIds : []).map(String))].filter((id) => cartIds.has(id));
     const totals = computeOrderTotals(items, walletBalance, warranty);
-    if (totals.units < MIN_ORDER_UNITS) throw new OrderError(`Minimum order is ${MIN_ORDER_UNITS} units.`);
+    if (totals.units < MIN_ORDER_UNITS) throw new OrderError('Add a device to your cart before checkout.');
     const orderDate = istTimestamp();
     const paymentMode = totals.payable === 0 ? 'Wallet' : gateway;
     await logStep(orderId, 'createOrder: priced on server', {

@@ -12,4 +12,7 @@ export function slugify(value = '') {
         .replace(/-+$/g, '');
 }
 
-export const productPath = (product) => `/products/${product.slug || slugify(product.model || product.id)}`;
+export function productPath(product) {
+    const path = '/products/' + (product.slug || slugify(product.model || product.id));
+    return product.configuration ? path + '?variant=' + encodeURIComponent(product.configuration) : path;
+}

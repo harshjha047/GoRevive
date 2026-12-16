@@ -1,62 +1,20 @@
 "use client";
 
-import React from 'react';
+const labels = { ram: 'RAM', gpu: 'Graphics', os: 'Operating system' };
 
-const formatGrade = (grade) => grade?.length === 1 ? `Grade ${grade}` : grade;
-
-export default function Configurator({ 
-    availableGrades, 
-    specOptions, 
-    selectedGrade, 
-    setSelectedGrade, 
-    selectedSpecs, 
-    setSelectedSpecs 
-}) {
-    return (
-        <div className="space-y-5">
-            {/* Grade Selector */}
-            {availableGrades.length > 0 && (
-                <div>
-                    <p className="font-semibold text-gray-600 text-sm mb-3">Condition Grade</p>
-                    <div className="flex flex-wrap gap-2">
-                        {availableGrades.map(grade => (
-                            <button
-                                key={grade}
-                                onClick={() => setSelectedGrade(grade)}
-                                className={`px-5 py-2 rounded-[10px] text-sm font-bold transition-colors border-2 ${
-                                    selectedGrade === grade 
-                                    ? 'border-[#1B5E3B] text-[#1B5E3B] bg-[#F0FAF5] shadow-sm' 
-                                    : 'border-gray-200 text-gray-600 bg-white hover:border-gray-300'
-                                }`}
-                            >
-                                {formatGrade(grade)}
-                            </button>
-                        ))}
-                    </div>
-                </div>
-            )}
-
-            {/* Spec Selectors (RAM, Storage, etc.) */}
-            {Object.entries(specOptions).map(([specName, options]) => (
-                <div key={specName}>
-                    <p className="mb-2.5 text-sm font-bold capitalize text-[#0B2136]">{specName}</p>
-                    <div className="flex flex-wrap gap-2">
-                        {options.map(option => (
-                            <button
-                                key={option}
-                                onClick={() => setSelectedSpecs(prev => ({ ...prev, [specName]: option }))}
-                                className={`px-4 py-2 rounded-[10px] text-sm font-bold transition-colors border-2 ${
-                                    selectedSpecs[specName] === option 
-                                    ? 'border-[#1B5E3B] text-[#1B5E3B] bg-[#F0FAF5] shadow-sm' 
-                                    : 'border-gray-200 text-gray-600 bg-white hover:border-gray-300'
-                                }`}
-                            >
-                                {option}
-                            </button>
-                        ))}
-                    </div>
-                </div>
-            ))}
-        </div>
-    );
-}
+export default function Configurator({ options, onChoose }) {
+    return options.map(({ key, current, choices }) => (
+        <fieldset key={key}>
+            <legend className="mb-2 text-sm font-bold capitalize text-[#0B2136]">{labels[key] || key}</legend>
+            <div className="flex flex-wrap gap-2">
+                {choices.map(([label, variant]) => (
+                    <button key={variant} type="button" aria-pressed={current === label}
+                        onClick={() => { if (label !== current) onChoose(variant); }}
+                        className="rounded-[10px] border px-4 py-2 text-sm font-semibold text-gray-700 hover:border-green-700 aria-pressed:border-green-800 aria-pressed:bg-green-50 aria-pressed:text-green-900">
+                        {label || 'Not listed'}
+                    </button>
+                ))}
+            </div>
+        </fieldset>
+    ));
+}

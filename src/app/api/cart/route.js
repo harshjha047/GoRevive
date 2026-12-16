@@ -3,6 +3,7 @@ import { phpPost, isTrue } from '@/lib/server/php';
 import { getSessionUser, unauthorized, isRetailer } from '@/lib/server/session';
 import { getServerCart } from '@/lib/server/orders';
 import { scheduleConversion } from '@/lib/server/searchAnalytics';
+import { matchesSnapshot } from '@/lib/productConfiguration';
 import { getUnitsByIds } from '@/lib/server/inventory';
 
 const ACTIONS = new Set(['P', 'R', 'M']); // P = add, R = remove, M = decrement
@@ -48,6 +49,9 @@ export async function POST(request) {
             const missing = ids.filter((id) => !found.has(id) || !(found.get(id).unit.price > 0));
             if (missing.length) {
                 return NextResponse.json({ success: false, message: 'Some units are no longer available.', unavailable: missing }, { status: 409 });
+            }
+            if (!matchesSnapshot(ids, found, body.expected)) {
+                return NextResponse.json({ success: false, message: 'Configuration or price changed. Refresh and select units again.' }, { status: 409 });
             }
             lines = ids.map((id) => {
                 const { unit, raw } = found.get(id);

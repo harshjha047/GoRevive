@@ -27,7 +27,8 @@ function structuredSpecs(ram, storage, processor) {
             type: type?.[1].toUpperCase() || null }];
     });
     const cpu = /\b(i[3579]|Ryzen [3579]|M[1-9](?: Pro| Max| Ultra)?)\b/i.exec(processor);
-    const gen = /\b(\d{1,2})(?:st|nd|rd|th)?\s*gen(?:eration)?\b/i.exec(processor);
+    const gen = /\b(\d{1,2})(?:st|nd|rd|th)?\s*gen(?:eration)?\b/i.exec(processor) ||
+        /\bgen\s*(\d{1,2})\b/i.exec(processor);
     return {
         ramGB: memory ? Number(memory[1]) : null,
         drives,
@@ -46,6 +47,7 @@ export function addOffer(groups, unit) {
     if (existing) existing.stock++;
     else groups.set(key, {
         condition, price, mrp, ram, storage, processor, gpu, display, color, os, battery, stock: 1,
+        configuration: unit.configuration, model_code: unit.model_code || '',
         ...structuredSpecs(ram, storage, processor),
     });
 }
@@ -55,6 +57,8 @@ export function summarize(bundle, offers) {
     const first = offers.reduce((a, b) => b.price < a.price ? b : a);
     return {
         ...bundle, offers,
+        configuration: first.configuration, processor: first.processor,
+        model_code: offers.every(o => o.model_code === first.model_code) ? first.model_code : '',
         baseSpecs: { ram: first.ram, storage: first.storage },
         startingPrice: first.price,
         mrp: first.mrp,

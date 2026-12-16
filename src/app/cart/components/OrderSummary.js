@@ -53,7 +53,7 @@ export default function OrderSummary({ formatCurrency }) {
           disabled={isCheckoutDisabled} 
           className="w-full bg-[#0B2136] text-white cursor-pointer font-bold py-4 rounded-xl transition-all shadow-md hover:bg-[#1B5E3B] disabled:bg-gray-300 disabled:text-gray-500 disabled:cursor-not-allowed disabled:shadow-none"
         >
-          {isCheckoutDisabled ? `Minimum ${MIN_ORDER_UNITS} Items Required` : "Proceed to Checkout"}
+          {isCheckoutDisabled ? "Your cart is empty" : "Proceed to Checkout"}
         </button>
       </div>
     </div>

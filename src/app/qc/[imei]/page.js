@@ -1,152 +1,162 @@
 "use client";
 
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import api from '@/lib/apiClient';
 import SmartImage from '@/components/utils/UI/SmartImage';
-import { imageUrl } from '@/lib/site';
+import { CONTACT } from '@/lib/site';
 
-export default function QCReportPage() {
-    const router = useRouter();
-    const params = useParams();
+const labels = {
+    issue: ['Issues', 'bg-red-50 text-red-800'],
+    review: ['Review', 'bg-amber-50 text-amber-900'],
+    pass: ['Passed', 'bg-emerald-50 text-emerald-900'],
+    missing: ['Unreported', 'bg-gray-100 text-gray-700'],
+    na: ['N/A', 'bg-gray-100 text-gray-700'],
+};
+const panel = 'rounded-2xl border border-gray-200 bg-white p-5 md:p-7 print:break-inside-avoid';
+const button = 'rounded-full border border-gray-300 px-4 py-2 text-sm font-semibold hover:bg-gray-50';
 
-
-    const { imei } = params;
-
-
-
-
-    const [qcData, setQcData] = useState([]);
-    const [images, setImages] = useState([]);
-    const [isLoading, setIsLoading] = useState(true);
-    const [error, setError] = useState("");
-
-    useEffect(() => {
-        const fetchQCDetails = async () => {
-            try {
-                const response = await api.get("/qc", { params: { imei } });
-                
-                if (response.data?.success) {
-                    const rawData = response.data.data;
-                    
-                    const tests = rawData.filter(item => item.name && item.name.trim() !== "");
-                    setQcData(tests);
-
-                    const imageRow = rawData.find(item => 'image1' in item);
-                    if (imageRow) {
-                        const extractedImages = [
-                            imageRow.image1, imageRow.image2, imageRow.image3, 
-                            imageRow.image4, imageRow.image5, imageRow.image6
-                        ].filter(img => img && img.trim() !== ""); 
-                        
-                        setImages(extractedImages);
-                    }
-                }
-            } catch (err) {
-                setError(err.response?.data?.message || "Failed to load QC details.");
-            } finally {
-                setIsLoading(false);
-            }
-        };
-
-        if (imei) {
-            fetchQCDetails();
-        }
-    }, [imei]);
-
-    // Helper to color-code remarks
-    const getRemarkColor = (rmk) => {
-        const val = String(rmk).toLowerCase();
-        if (["ok", "yes", "working"].includes(val)) return "text-emerald-700 bg-emerald-50 border-emerald-200";
-        if (["na", "n/a"].includes(val)) return "text-gray-500 bg-gray-50 border-gray-200";
-        return "text-amber-700 bg-amber-50 border-amber-200"; // For "Minor Scratch", etc.
-    };
-
-    if (isLoading) {
-        return <div className="min-h-screen bg-[#F8FAFC] flex justify-center py-20"><div className="w-10 h-10 border-4 border-[#1B5E3B]/20 border-t-[#1B5E3B] rounded-full animate-spin"></div></div>;
-    }
-
-    if (error) {
-        return (
-            <div className="min-h-screen bg-[#F8FAFC] flex flex-col items-center justify-center p-6">
-                <div className="bg-white p-10 rounded-2xl shadow-sm border border-gray-200 text-center max-w-md w-full">
-                    <div className="w-16 h-16 bg-red-50 text-red-500 rounded-full flex items-center justify-center mx-auto mb-4">
-                        <svg className="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" /></svg>
-                    </div>
-                    <h1 className="text-xl font-bold text-[#0B2136] mb-2">Report Not Found</h1>
-                    <p className="text-gray-500 mb-6">{error}</p>
-                    <button onClick={() => router.back()} className="w-full bg-[#0B2136] text-white font-bold py-3 rounded-xl hover:bg-[#1B5E3B] transition-colors">
-                        Go Back
-                    </button>
-                </div>
-            </div>
-        );
-    }
-
+function Report({ report }) {
+    const { serial, device, counts, checks, photos, details } = report;
+    const [filter, setFilter] = useState('all');
+    const visible = checks.filter(c => filter === 'all' || filter === c.status);
+    const groups = [...new Set(checks.map(c => c.group))];
+    const [active, setActive] = useState(0);
+    const grade = device?.grade;
     return (
-        <div className="min-h-screen bg-[#F8FAFC] pb-24 py-12">
-            <div className="container mx-auto px-4 max-w-[800px]">
-                
-                {/* Header Card */}
-                <div className="bg-[#0B2136] rounded-t-2xl p-8 text-white flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-                    <div>
-                        <p className="text-emerald-400 font-bold text-xs uppercase tracking-widest mb-1">Quality Control Certificate</p>
-                        <h1 className="text-3xl font-black">Device Report</h1>
-                    </div>
-                    <div className="bg-white/10 px-5 py-3 rounded-md backdrop-blur-sm border border-white/20 text-right">
-                        <p className="text-xs text-gray-300 uppercase tracking-wider mb-0.5">Device Identifier (IMEI/SN)</p>
-                        <p className="text-lg font-mono font-bold tracking-widest">{imei}</p>
-                    </div>
-                </div>
+        <>
+            <header className="rounded-2xl bg-[#0c3023] p-6 text-white md:p-8 print:bg-white print:text-black">
+                <p className="text-xs font-semibold uppercase tracking-widest">GoRevive · Device inspection</p>
+                <h1 className="mt-3 text-2xl font-bold md:text-3xl">{device?.model || 'QC report'}</h1>
+                <p className="mt-2 break-all">Serial / IMEI <strong className="font-mono">{serial}</strong></p>
+                <p className="mt-3 text-sm">This report covers this serial only. Other units of the same model may differ.</p>
+            </header>
 
-                <div className="bg-white rounded-b-2xl border border-gray-200 border-t-0 shadow-sm overflow-hidden">
-                    
-                    {/* Inspection Checklist */}
-                    <div className="p-8">
-                        <h2 className="text-lg font-bold text-[#0B2136] mb-6 flex items-center gap-2">
-                            <svg className="w-5 h-5 text-[#1B5E3B]" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-                            64-Point Inspection Results
-                        </h2>
-                        
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-4">
-                            {qcData.map((item, index) => (
-                                <div key={index} className="flex justify-between items-center p-3 rounded-lg border border-gray-100 hover:bg-gray-50 transition-colors">
-                                    <span className="text-sm font-semibold text-gray-700">{item.name}</span>
-                                    <span className={`text-xs font-bold px-3 py-1 rounded-md border ${getRemarkColor(item.rmk)}`}>
-                                        {item.rmk}
-                                    </span>
-                                </div>
+            <section className={panel}>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                    <h2 className="text-xl font-bold">Listed configuration</h2>
+                    {grade && <Link href="/grading" className="rounded-full bg-green-50 px-4 py-2 text-sm font-bold text-green-900">
+                        {grade.length === 1 ? 'Grade ' + grade : grade} · Grading guide
+                    </Link>}
+                </div>
+                {device?.specs?.length ? (
+                    <dl className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                        {device.specs.map(([key, value]) => (
+                            <div key={key}><dt className="text-xs text-gray-600">{key}</dt>
+                                <dd className="mt-1 break-words text-sm font-semibold">{value}</dd></div>
+                        ))}
+                    </dl>
+                ) : <p className="mt-3 text-sm">Current inventory details are unavailable for this serial.</p>}
+            </section>
+
+            <section className={panel}>
+                <h2 className="text-xl font-bold">Inspection results</h2>
+                {details.length > 0 && (
+                    <dl className="my-4 grid gap-3 rounded-xl bg-gray-50 p-4 sm:grid-cols-2">
+                        {details.map(([label, value]) => (
+                            <div key={label}><dt className="text-sm text-gray-600">{label}</dt>
+                                <dd className="break-words font-semibold">{value}</dd></div>
+                        ))}
+                    </dl>
+                )}
+                <p className="mt-1 text-sm text-gray-600">{checks.length} recorded entries. Review includes notes and readings that need interpretation.</p>
+                {checks.length > 0 ? (
+                    <>
+                        <div className="my-4 flex flex-wrap gap-2">
+                            {['all', ...Object.keys(labels)].map(key => (
+                                <button type="button" key={key} onClick={() => setFilter(key)} aria-pressed={filter === key}
+                                    className={'rounded-lg px-3 py-2 text-sm font-semibold aria-pressed:ring-2 aria-pressed:ring-green-800 ' +
+                                        (labels[key]?.[1] || 'bg-white') + (key === 'all' ? ' print:hidden' : '')}>
+                                    {labels[key]?.[0] || 'All'} · {counts[key] ?? checks.length}
+                                </button>
                             ))}
                         </div>
-                    </div>
-
-                    {/* Image Gallery (Only renders if images exist) */}
-                    {images.length > 0 && (
-                        <div className="p-8 bg-gray-50 border-t border-gray-100">
-                            <h2 className="text-lg font-bold text-[#0B2136] mb-6 flex items-center gap-2">
-                                <svg className="w-5 h-5 text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
-                                Device Condition Photos
-                            </h2>
-                            <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-                                {images.map((imgUrl, index) => (
-
-                                    <div key={index} className="relative aspect-square border-gray-200 rounded-xl overflow-hidden p-2">
-                                        <SmartImage
-                                            src={imageUrl(imgUrl)}
-                                            alt={`Quality check photo ${index + 1} of device ${imei}`}
-                                            fill
-                                            sizes="(min-width: 768px) 33vw, 50vw"
-                                            className="object-contain p-2"
-                                        />
+                        {checks.some(c => c.status === 'issue' || c.status === 'review') && (
+                            <div className="my-5 rounded-xl bg-amber-50 p-4 text-sm text-amber-950 print:hidden">
+                                <h3 className="font-bold">Before you buy</h3>
+                                {checks.filter(c => c.status === 'issue' || c.status === 'review')
+                                    .sort((a,b) => Number(b.status === 'issue') - Number(a.status === 'issue'))
+                                    .slice(0, 4).map((c,i) => <p className="mt-1 break-words" key={i}>{c.name} · {c.result}</p>)}
+                                {counts.review + counts.issue > 4 && <p className="mt-2">See all remarks below.</p>}
+                            </div>
+                        )}
+                        {!visible.length && <p className="print:hidden">No entries in this group.</p>}
+                        {groups.map(group => (
+                            <section key={group} className={visible.some(c => c.group === group) ? '' : 'hidden print:block'}>
+                                <h3 className="mt-5 border-b border-gray-200 pb-2 text-sm font-bold text-green-900">{group}</h3>
+                                {checks.filter(c => c.group === group).map((c, i) => (
+                                    <div key={i} className={'items-start justify-between gap-4 border-b border-gray-100 py-3 text-sm print:flex ' +
+                                        (filter === 'all' || c.status === filter ? 'flex' : 'hidden')}>
+                                        <span className="min-w-0 flex-1 break-words">{c.name}</span>
+                                        <span className={'max-w-[60%] whitespace-pre-wrap break-words rounded-lg px-3 py-1 font-semibold ' + labels[c.status][1]}>
+                                            {c.status === 'missing' && !c.result ? 'Not recorded' : c.result}
+                                            <span className="block text-xs font-normal">{labels[c.status][0]}</span>
+                                        </span>
                                     </div>
                                 ))}
-                            </div>
+                            </section>
+                        ))}
+                    </>
+                ) : <p className="mt-3">No individual inspection results were supplied. Device condition is unconfirmed.</p>}
+            </section>
+
+            <section className={panel}>
+                <h2 className="text-xl font-bold">Condition photos · {photos.length}</h2>
+                {photos.length ? (
+                    <>
+                        <a className="relative mt-4 block h-72 rounded-xl bg-gray-50 md:h-96 print:hidden"
+                            href={photos[active]} target="_blank" rel="noreferrer" aria-label="Open full-size inspection photo">
+                            <SmartImage src={photos[active]} alt={'Inspection photo ' + (active+1)} fill sizes="900px" className="object-contain" />
+                        </a>
+                        <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-5">
+                            {photos.map((src, i) => (
+                                <button key={src} type="button" aria-pressed={i === active} onClick={() => setActive(i)}
+                                    className="relative aspect-square overflow-hidden rounded-lg border aria-pressed:ring-2 aria-pressed:ring-green-800">
+                                    <SmartImage src={src} alt={'View photo ' + (i+1)} fill sizes="180px" className="object-contain" />
+                                </button>
+                            ))}
                         </div>
-                    )}
-                    
-                </div>
+                    </>
+                ) : <p className="mt-2 text-sm">No condition photos are available for this serial.</p>}
+            </section>
+            <p className="text-sm text-gray-600">For missing checks, battery health or accessory details, contact{' '}
+                <a className="font-semibold underline" href={'mailto:' + CONTACT.email + '?subject=QC%20' + encodeURIComponent(serial)}>{CONTACT.email}</a> with this serial.
+            </p>
+        </>
+    );
+}
+
+export default function QCReportPage() {
+    const { imei } = useParams();
+    const router = useRouter();
+    const [state, setState] = useState(null);
+    const [attempt, retry] = useState(0);
+    useEffect(() => {
+        const controller = new AbortController();
+        api.get('/qc', { params: { imei, view: 'buyer' }, signal: controller.signal })
+            .then(({ data }) => {
+                if (!data?.success || data.serial !== imei) throw new Error('Report unavailable');
+                if (!controller.signal.aborted) setState({ imei, report: data });
+            })
+            .catch(error => {
+                if (!controller.signal.aborted) setState({ imei, error: error.response?.status === 404
+                    ? 'No inspection report is available for this serial.' : 'Unable to load this report. Please try again.' });
+            });
+        return () => controller.abort();
+    }, [imei, attempt]);
+    const current = state?.imei === imei ? state : null;
+    return (
+        <div className="mx-auto max-w-5xl space-y-5 px-4 py-8 text-gray-900">
+            <div className="flex justify-between print:hidden">
+                <button type="button" className={button} onClick={() => router.back()}>← Back</button>
+                {current?.report && <button type="button" className={button} onClick={() => window.print()}>Print / Save PDF</button>}
             </div>
+            {!current ? <p role="status">Loading inspection…</p> : current.error ? (
+                <div role="alert" className={panel}><p className="mb-4">{current.error}</p>
+                    <button type="button" className={button} onClick={() => { setState(null); retry(n => n + 1); }}>Retry</button>
+                </div>
+            ) : <Report key={imei} report={current.report} />}
         </div>
     );
 }

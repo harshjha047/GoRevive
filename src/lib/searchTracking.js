@@ -79,7 +79,7 @@ export function useSearchTracking({ term, ready, picks, rest, filterKey }) {
         const anchor = event.target.closest('a[href]');
         if (!anchor) return;
         const list = [...picks, ...rest];
-        const i = list.findIndex(p => productPath(p) === anchor.pathname);
+        const i = list.findIndex(p => productPath(p).split('?')[0] === anchor.pathname);
         if (i < 0) return;
         send({ ...active.current.data, kind: 'click', source: i < picks.length ? 'pick' : 'grid',
             position: i + 1, slug: list[i].slug });

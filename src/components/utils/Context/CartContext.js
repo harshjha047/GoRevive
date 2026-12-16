@@ -58,8 +58,11 @@ export const CartProvider = ({ children }) => {
         fetchServerCart();
     }, [isInitializing, fetchServerCart]);
 
-    const updateCart = useCallback(async (ids, action) => {
-        const { data } = await api.post('/cart', { ids, action });
+    const updateCart = useCallback(async (ids, action, units) => {
+        const expected = units?.every(u => u?.configuration)
+            ? units.map(u => ({ id: idOf(u), configuration: u.configuration, price: u.price }))
+            : undefined;
+        const { data } = await api.post('/cart', { ids, action, expected });
         await fetchServerCart();
         if (!data?.success) throw new Error(data?.message || 'Cart update failed');
         return data;
@@ -77,7 +80,7 @@ export const CartProvider = ({ children }) => {
         }
         // Record the warranty choice first; it only counts once the unit is in the cart.
         setWarranty(userCode, [id], warranty);
-        return toast.promise(updateCart([id], 'P'), {
+        return toast.promise(updateCart([id], 'P', [product]), {
             loading: 'Allocating unit...',
             success: (data) => data?.message || 'Added to order!',
             error: (err) => err.response?.data?.message || err.message || 'Failed to allocate unit.',
@@ -90,8 +93,9 @@ export const CartProvider = ({ children }) => {
         setWarranty(userCode, ids, warranty);
         const toastId = toast.loading(`Allocating ${ids.length} units...`);
         try {
-            await updateCart(ids, 'P');
+            const result = await updateCart(ids, 'P', productsArray);
             toast.success(`Added ${ids.length} units to order`, { id: toastId });
+            return result;
         } catch (error) {
             toast.error(error.response?.data?.message || "Failed to allocate some units", { id: toastId });
         }

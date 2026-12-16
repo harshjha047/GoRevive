@@ -5,7 +5,6 @@ import Link from 'next/link';
 import SmartImage from '@/components/utils/UI/SmartImage';
 import { productPath } from '@/lib/slug';
 import { withBrand } from '@/lib/site';
-import { MIN_ORDER_UNITS } from '@/lib/pricing';
 
 const currency = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
 const inr = (n) => currency.format(n).replace(/\s/g, '');
@@ -23,7 +22,7 @@ const derive = (p) => {
         hasDiscount,
         off: hasDiscount ? Math.round(((p.mrp - p.startingPrice) / p.mrp) * 100) : 0,
         low: p.totalStock > 0 && p.totalStock <= 5,
-        spec: [p.graphicsLabel, p.baseSpecs?.ram && `${p.baseSpecs.ram} RAM`, p.baseSpecs?.storage].filter(Boolean).join(' · '),
+        spec: [p.processor, p.graphicsLabel, p.baseSpecs?.ram && `${p.baseSpecs.ram} RAM`, p.baseSpecs?.storage].filter(Boolean).join(' · '),
         grades: p.availableConditions || [],
     };
 };
@@ -85,7 +84,7 @@ export const ListingCard = React.memo(function ListingCard({ product, priority =
 export const ListingRow = React.memo(function ListingRow({ product, priority = false }) {
     const href = productPath(product);
     const d = derive(product);
-    const bullets = [product.graphicsLabel, product.baseSpecs?.ram && `RAM: ${product.baseSpecs.ram}`, product.baseSpecs?.storage && `Storage: ${product.baseSpecs.storage}`, product.category && `Category: ${product.category}`].filter(Boolean);
+    const bullets = [product.processor, product.graphicsLabel, product.baseSpecs?.ram && `RAM: ${product.baseSpecs.ram}`, product.baseSpecs?.storage && `Storage: ${product.baseSpecs.storage}`, product.category && `Category: ${product.category}`].filter(Boolean);
 
     return (
         <article className="group grid grid-cols-[180px_minmax(0,1fr)_230px] gap-5 px-5 py-[18px] border-b border-[#EEF2EF] last:border-b-0 hover:bg-[#FBFDFB]">
@@ -122,7 +121,6 @@ export const ListingRow = React.memo(function ListingRow({ product, priority = f
                     </>
                 ) : <NoPrice />}
                 <span className={`text-[12.5px] font-bold mt-1.5 ${d.low ? 'text-[#B1401F]' : 'text-[#1B5E3B]'}`}>{d.low ? `Only ${product.totalStock} left` : `${product.totalStock} units in stock`}</span>
-                <span className="text-xs text-[#4A6355]">Minimum {MIN_ORDER_UNITS} units across your cart</span>
             </div>
         </article>
     );

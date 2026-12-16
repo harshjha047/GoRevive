@@ -129,3 +129,147 @@ test('structured capacities and explicit CPU generation, no guesses for missing 
 test('placeholder serials cannot create sellable stock', async () => {
     assert.deepEqual(await load(['N/A', '0', '-', 'null', {}, true].map(id => row(id))), []);
 });
+
+import { configurationFor, matchesSnapshot } from '../src/lib/productConfiguration.js';
+import { searchProducts, suggestions } from '../src/lib/productSearch.js';
+import { productPath, slugify } from '../src/lib/slug.js';
+
+const latitude = row('seven', {
+    model: 'DELL LATITUDE 3420', model_code: 'GRLADELA0681',
+    model_name: 'DELL-LATITUDE 3420-Intel Core i7-11th Gen-16GB-14 Inches',
+    common_model: 'DELL LATITUDE 3420 Intel Core i7 11th Gen 16GB 512',
+    cpu_core: 'Intel Core i7', cpu_gen: '11th Gen', memory_ram: '16GB',
+    internal_storage: '/512GB SSD', display_size: '14 Inches', Stock_Type: 'B',
+    Ret_Price: 37000, Cust_Price: 39000, MRP: 0,
+});
+const five = { ...latitude, imei1: 'five', model_code: 'SKU5', cpu_core: 'Intel Core i5',
+    model_name: latitude.model_name.replace('i7','i5'), common_model: latitude.common_model.replace('i7','i5'),
+    Ret_Price: 33500, Cust_Price: 35000 };
+
+test('Latitude 3420 stays one family and each CPU resolves its own serial in either feed order', async () => {
+    for (const rows of [[five, latitude], [latitude, five]]) {
+        const customer = await load(rows);
+        assert.equal(customer.length, 1);
+        assert.equal(searchProducts(customer, '3420 i7')[0].startingPrice, 39000);
+        const items = await getProductBundles('retailer');
+        const [p] = items;
+        assert.equal(p.model, latitude.model);
+        assert.equal(p.slug, 'dell-latitude-3420');
+        assert.equal(p.totalStock, 2);
+        assert.equal(p.startingPrice, 33500);
+        assert.equal((await findBundle(slugify(five.common_model))).id, p.id);
+        assert.equal((await findBundle(slugify(latitude.common_model))).id, p.id);
+        const units = await getUnitsForModel(p.id, 'retailer');
+        const oldLink = await findBundle(slugify(latitude.common_model), 'retailer');
+        assert.equal(configurationFor(units, oldLink.legacyVariant).selected.id, 'seven');
+        for (const result of [searchProducts(items, '3420 i7 11th gen')[0],
+            suggestions(items, '3420 i7', new URLSearchParams())[0]]) {
+            assert.equal(result.totalStock, 1);
+            assert.equal(result.startingPrice, 37000);
+            assert.equal(result.offers[0].cpuFamily, 'i7');
+            assert.equal(result.offers[0].cpuGeneration, 11);
+            assert.equal(result.model_code, latitude.model_code);
+            const variant = new URL(productPath(result), 'https://example.org').searchParams.get('variant');
+            assert.ok(variant);
+            const state = configurationFor(units, variant);
+            assert.equal(state.selected.specs.processor, 'Intel Core i7 Gen 11');
+            assert.deepEqual(state.matching.map(u => u.id), ['seven']);
+            assert.deepEqual(state.grades.get('B'), {stock:1, price:37000, variant});
+            assert.equal(configurationFor(units, variant, new Set(['seven'])).matching.length, 0);
+        }
+        assert.equal(searchProducts(items,'3420 i5')[0].totalStock, 1);
+        for (const query of ['i7 under 35k','2 pcs i7','3420 i7 10th gen','SKU5 i7','i5 GRLADELA0681']) {
+            assert.deepEqual(searchProducts(items, query), [], query);
+        }
+    }
+});
+
+test('structured CPU wins over stale marketing titles and unknowns never match an explicit CPU', async () => {
+    const unknown = { ...latitude, imei1:'missing', cpu_core:'', cpu_gen:'', model_name:'', common_model:'' };
+    const items = await load([unknown, { ...latitude, common_model:five.common_model, model_name:five.model_name }]);
+    assert.equal(searchProducts(items,'i7 11th gen')[0].totalStock, 1);
+    assert.equal(searchProducts(items,'11th gen')[0].totalStock, 1);
+    assert.deepEqual(searchProducts(items,'i5'), []);
+    assert.equal(toUnit({ ...latitude, cpu_core:'', cpu_gen:'' }).specs.processor, 'Intel Core i7 11th Gen');
+    assert.equal(toUnit({ ...unknown, common_model:five.common_model, model_name:latitude.model_name }).specs.processor, '');
+    const units = await getUnitsForModel(latitude.model);
+    const state = configurationFor(units, searchProducts(items,'i7')[0].configuration);
+    assert.deepEqual(state.matching.map(u=>u.id), ['seven']);
+    assert.ok(state.options[0].choices.some(([label]) => label === ''));
+});
+
+test('case and whitespace normalize within a brand and category only', async () => {
+    const rows = [five, { ...latitude, model:'  dell  latitude 3420 ' },
+        { ...five, imei1:'screen', product_category:'Monitor' }, { ...five, imei1:'other', brand:'Other' }];
+    const items = await load(rows);
+    assert.equal(items.length, 3);
+    assert.equal(new Set(items.map(p => p.slug)).size, 3);
+    const p = items.find(x => x.totalStock === 2);
+    assert.equal((await getUnitsForModel(p.id)).length, 2);
+    assert.equal((await load([...rows].reverse())).find(x=>x.totalStock === 2).slug, p.slug);
+});
+
+test('selection respects CPU, dependent RAM, grade, price and serial eligibility', async () => {
+    await load([{ ...five, memory_ram:'8GB', Stock_Type:'A' }, latitude,
+        { ...latitude, imei1:'expensive', Cust_Price:41000 }, { ...latitude, imei1:'more', memory_ram:'32GB' }]);
+    const units = await getUnitsForModel(latitude.model);
+    const first = configurationFor(units);
+    assert.equal(first.selected.id, 'five');
+    const next = configurationFor(units, first.options[0].choices.find(([v]) => v.includes('i7'))[1]);
+    assert.deepEqual(next.options.find(o => o.key === 'ram').choices.map(([v])=>v), ['16GB','32GB']);
+    assert.equal(next.grades.has('A'), false);
+    assert.equal(next.grades.get('B').stock, 2);
+    assert.equal(next.matching.length, 1);
+    assert.equal(configurationFor(units, next.prices[1][1]).matching[0].id, 'expensive');
+    assert.equal(configurationFor(units, 'expired').unavailable, true);
+    assert.equal(configurationFor([]).matching.length, 0);
+});
+
+test('cart snapshot rejects changed price, configuration or serial before allocation', async () => {
+    await load([five, latitude]);
+    const found = await getUnitsByIds(['seven']);
+    const { configuration, price } = found.get('seven').unit;
+    const snapshot = {id:'seven', configuration, price};
+    assert.ok(matchesSnapshot(['seven'], found, [snapshot]));
+    for (const change of [{id:'five'}, {configuration:'stale'}, {price:1}]) {
+        assert.equal(matchesSnapshot(['seven'], found, [{...snapshot, ...change}]), false);
+    }
+    assert.equal(matchesSnapshot(['seven'], found, []), false);
+    assert.ok(matchesSnapshot(['seven'], found, undefined));
+});
+
+test('cart route rejects stale mixed batches before PHP and allocates the exact accepted serial', async () => {
+    await load([five, latitude]);
+    const units = await getUnitsForModel(latitude.model, 'retailer');
+    const expected = units.map(({id, configuration, price}) => ({id, configuration, price}));
+    const mocks = new Map([
+        ['next/server', 'export const NextResponse = Response'],
+        ['@/lib/server/php', 'export const isTrue = () => true, phpPost = async (_, body) => globalThis.sent.push(body.cartJSON[0])'],
+        ['@/lib/server/session', 'export const getSessionUser = async () => ({crm_party_code:"test"}), unauthorized = () => {}, isRetailer = () => true'],
+        ['@/lib/server/orders', 'export const getServerCart = async () => []'],
+        ['@/lib/server/searchAnalytics', 'export const scheduleConversion = async () => {}'],
+    ]);
+    const handle = registerHooks({
+        resolve(name, context, next) {
+            if (mocks.has(name)) return {url:'data:text/javascript,' + encodeURIComponent(mocks.get(name)), shortCircuit:true};
+            if (name.startsWith('@/lib/')) return next(new URL('../src/' + name.slice(2) + '.js', import.meta.url).href, context);
+            return next(name, context);
+        },
+    });
+    globalThis.sent = [];
+    try {
+        const { POST } = await import('../src/app/api/cart/route.js');
+        const post = lines => POST({ json: async () => ({ids:lines.map(l => l.id), action:'P', expected:lines}) });
+        assert.equal((await post([expected[0], {...expected[1], price:33500}])).status, 409);
+        assert.equal((await post([{...expected[1], configuration:expected[0].configuration}])).status, 409);
+        assert.deepEqual(globalThis.sent, []);
+        assert.equal((await post([expected[1]])).status, 200);
+        assert.equal(globalThis.sent.length, 1);
+        assert.equal(globalThis.sent[0].productid, 'seven');
+        assert.equal(globalThis.sent[0].price, 37000);
+        assert.equal(globalThis.sent[0].model_code, latitude.model_code);
+    } finally {
+        handle.deregister();
+        delete globalThis.sent;
+    }
+});

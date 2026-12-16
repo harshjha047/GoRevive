@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Cpu, MemoryStick, HardDrive, Monitor, AppWindow, BatteryMedium, Tag, Wallet, ReceiptIndianRupee, Boxes, ShieldCheck, LockKeyhole, RotateCcw, Truck, ChevronLeft, ChevronRight } from 'lucide-react';
-import { BULK_DISCOUNT_MIN_UNITS, BULK_DISCOUNT_RATE, MIN_ORDER_UNITS } from '@/lib/pricing';
+import { BULK_DISCOUNT_MIN_UNITS, BULK_DISCOUNT_RATE } from '@/lib/pricing';
 
 const GAP = 10; // px between offer cards (gap-2.5)
 const valid = (v) => v != null && String(v).trim() && !['/', 'N/A', 'NA'].includes(String(v).trim());
@@ -51,7 +51,7 @@ export function OfferCards({ showPrices }) {
         { Icon: Tag, card: 'bg-[#EAF8EF]', chip: 'bg-[#C9EBD7] text-[#1B5E3B]', title: `${BULK_DISCOUNT_RATE * 100}% off on ${BULK_DISCOUNT_MIN_UNITS}+ units`, text: 'Auto-applied at checkout' },
         { Icon: Wallet, card: 'bg-[#F1FBE6]', chip: 'bg-[#D9F5BE] text-[#3F7F0E]', title: 'Use your wallet', text: 'Balance applied before you pay' },
         { Icon: ReceiptIndianRupee, card: 'bg-[#E8F2FD]', chip: 'bg-[#CFE3FA] text-[#1565C0]', title: 'GST invoice · ITC ready', text: 'Claim full input tax credit' },
-        { Icon: Boxes, card: 'bg-[#FFF6E5]', chip: 'bg-[#FFE6B8] text-[#9A5B00]', title: `Minimum ${MIN_ORDER_UNITS} units`, text: 'Mix any models to qualify' },
+        { Icon: Boxes, card: 'bg-[#FFF6E5]', chip: 'bg-[#FFE6B8] text-[#9A5B00]', title: 'Order a single device', text: 'Or mix models in one order' },
     ];
     const trackRef = useRef(null);
     const lockRef = useRef(0);

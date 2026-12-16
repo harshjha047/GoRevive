@@ -1,4 +1,5 @@
 import 'server-only';
+import { createHash } from 'node:crypto';
 import { addOffer, cleanRam, cleanStorage, gradeOf, summarize } from '../inventoryOffers.js';
 import { phpPost, isTrue } from './php';
 import { cached } from './cache';
@@ -61,22 +62,74 @@ export function getRawInventory() {
     });
 }
 
+const clean = v => String(v ?? '').normalize('NFKC').trim().replace(/\s+/g, ' ');
+const field = v => /^(?:n\/?a|unknown|null|undefined|0|[-/]+)$/i.test(clean(v)) ? '' : clean(v);
+const digest = value => createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0, 24);
+
 function deriveProcessor(item) {
-    const processor = String(item.processor ?? '').trim();
-    if (processor && !/^(n\/?a|-)$/i.test(processor)) return processor;
-    const match = String(item.model || '').match(/\b(?:Intel )?Core i[3579](?:-\d{4,5}[a-z]*| \d{1,2}(?:st|nd|rd|th)? Gen\b)?|\b(?:AMD )?Ryzen [3579](?: \d{4}\w*)?/i);
-    return match?.[0] || '';
+    const primary = [field(item.cpu_core), field(item.processor)]
+        .find(v => v && !/^(?:intel|amd|apple)$/i.test(v));
+    const pattern = /\b(?:(?:Intel[ -]+)?(?:Core[ -]+)?i[3579](?:-\d{4,5}[a-z]*)?|(?:AMD[ -]+)?Ryzen[ -]+[3579](?: \d{4}\w*)?|(?:Apple )?M[1-9](?: Pro| Max| Ultra)?)\b/i;
+    const names = [item.model_name, item.common_model, item.model].map(field);
+    const candidates = names.filter(name => pattern.test(name));
+    // A conflicting marketing title is not reliable CPU evidence.
+    const families = new Set(candidates.map(name => name.match(pattern)[0].toLowerCase()
+        .replace(/^(?:intel[ -]+)?(?:core[ -]+)?(i[3579]).*$/, '$1')));
+    const evidence = primary || (families.size === 1 ? candidates[0] : '') || '';
+    const cpu = primary || evidence.match(pattern)?.[0] || '';
+    const gen = field(item.cpu_gen);
+    const number = /^(\d{1,2})(?:(?:st|nd|rd|th)?\s*gen(?:eration)?)?$/i.exec(gen)?.[1];
+    const generation = number ? 'Gen ' + Number(number) : gen ||
+        evidence.match(/\b(?:\d{1,2}(?:st|nd|rd|th)?\s*gen(?:eration)?|gen\s*\d{1,2})\b/i)?.[0];
+    const parts = [cpu.replace(/\b(?:\d{1,2}(?:st|nd|rd|th)?\s*gen(?:eration)?|gen\s*\d{1,2})\b/ig, '').trim()];
+    const sku = field(item.cpu_numb);
+    const family = /\bi[3579]\b/i.exec(cpu)?.[0];
+    if (sku && !cpu.toLowerCase().includes(sku.toLowerCase()) &&
+        !(family && /\bi[3579]\b/i.test(sku) && !sku.toLowerCase().includes(family.toLowerCase()))) parts.push(sku);
+    if (generation) parts.push(generation);
+    return parts.filter(Boolean).join(' ');
+}
+
+// Identify families independently of row order, tier and marketing text.
+function catalogue(raw) {
+    const families = new Map();
+    const byRow = new Map();
+    for (const row of raw) {
+        const name = typeof row.model === 'string' && field(row.model);
+        if (!name) continue;
+        const key = JSON.stringify([name, clean(row.brand), clean(row.product_category)].map(x => x.toUpperCase()));
+        if (!families.has(key)) families.set(key, { key, name, aliases: new Set() });
+        const family = families.get(key);
+        if (name < family.name) family.name = name;
+        for (const alias of [row.common_model, row.model]) {
+            if (alias) family.aliases.add(clean(alias));
+        }
+        byRow.set(row, family);
+    }
+    const names = new Set(), slugs = new Set();
+    for (const key of [...families.keys()].sort()) {
+        const family = families.get(key);
+        const base = slugify(family.name) || 'product';
+        family.id = family.name;
+        family.slug = base;
+        if (names.has(family.id)) family.id += ' ' + digest(key);
+        if (slugs.has(base)) family.slug += '-' + digest(key).slice(0, 12);
+        names.add(family.id);
+        slugs.add(family.slug);
+    }
+    return byRow;
 }
 
 export function toUnit(item, tier = 'customer') {
     const price = priceFor(item, tier);
     const mrp = realMrp(item);
     const id = serialOf(item);
+    const memory = clean(item.memory).match(/^(\d+\s*GB(?:\s+DDR\d)?)\s*\/(.+)$/i);
     return {
         id,
         serialNumber: id,
         model_code: item.model_code,
-        model: item.common_model || item.model,
+        model: clean(item.model),
         brand: item.brand,
         category: item.product_category,
         image: imageUrl(item.Original_image1),
@@ -89,13 +142,13 @@ export function toUnit(item, tier = 'customer') {
         seller_cod: item.seller_cod || ASC_CODE,
         specs: {
             processor: deriveProcessor(item),
-            ram: cleanRam(item.memory_ram),
-            storage: cleanStorage(item.internal_storage),
-            display: item.display_size || '',
-            os: String(item.product_category || '').toLowerCase() === 'monitor' ? '' : item.operating_system || '',
-            color: item.color || '',
-            gpu: item.gpu || '',
-            battery: item.battary || '',
+            ram: cleanRam(field(item.memory_ram) || memory?.[1]),
+            storage: cleanStorage(field(item.internal_storage) || memory?.[2]),
+            display: field(item.display_size),
+            os: String(item.product_category || '').toLowerCase() === 'monitor' ? '' : field(item.operating_system),
+            color: field(item.color),
+            gpu: field(item.gpu),
+            battery: field(item.battary),
         },
     };
 }
@@ -129,22 +182,13 @@ async function inventory(tier) {
 
     const units = new Map();
     const seen = new Map();
-    const slugs = new Map();
-    const used = new Set();
+    const families = catalogue(raw);
     for (const item of raw) {
-        const key = item.model;
-        // Reserve URLs before price filtering so both tiers share links.
-        if (typeof key === 'string' && key.trim() && !slugs.has(key)) {
-            const base = slugify(item.common_model || key) || slugify(key) || 'product';
-            let slug = base;
-            let suffix = used.size;
-            while (used.has(slug)) slug = `${base}-${suffix++}`;
-            used.add(slug);
-            slugs.set(key, slug);
-        }
+        const key = families.get(item)?.id;
         const id = serialOf(item);
         if (!id) continue;
         const unit = toUnit(item, tier);
+        unit.configuration = digest([key, unit.model_code, unit.condition, unit.price, unit.specs]);
         const signature = JSON.stringify([key, unit, item.seller_cod, item.purchase_price]);
         if (seen.has(id)) {
             // Conflicting duplicates are unsafe to sell, regardless of row order.
@@ -152,21 +196,21 @@ async function inventory(tier) {
             continue;
         }
         seen.set(id, signature);
-        if (slugs.has(key) && unit.stock && unit.price) units.set(id, { unit, raw: item });
+        if (key && unit.stock && unit.price) units.set(id, { unit, raw: item });
     }
 
     const models = new Map();
     for (const { unit, raw: item } of units.values()) {
-        const id = item.model;
+        const { id, slug, name, aliases } = families.get(item);
         if (!models.has(id)) {
             models.set(id, {
                 bundle: {
-                    id, slug: slugs.get(id), model_code: unit.model_code || '',
-                    model: unit.model, category: unit.category, brand: unit.brand,
+                    id, slug,
+                    model: name, category: unit.category, brand: unit.brand,
                     image: unit.image, secondaryImage: unit.secondaryImage,
                     updatedAt: item.updated_at || item.entry_date || null,
                 },
-                offers: new Map(), units: [],
+                aliases, offers: new Map(), units: [],
             });
         }
         const group = models.get(id);
@@ -185,14 +229,28 @@ export async function getProductBundles(tier = 'customer') {
 
 /** Find a bundle by its slug, or by the old model-name URL (for redirects). */
 export async function findBundle(param, tier = 'customer') {
-    const bundles = await getProductBundles(tier);
+    const { bundles, models, units } = await inventory(tier);
     const decoded = decodeURIComponent(param || '');
-    return (
-        bundles.find((b) => b.slug === decoded) ||
-        bundles.find((b) => b.id === decoded || b.model === decoded) ||
-        bundles.find((b) => b.slug === slugify(decoded)) ||
-        null
-    );
+    const direct = bundles.find(b => b.slug === decoded) ||
+        bundles.find(b => b.id === decoded || b.model === decoded) ||
+        bundles.find(b => b.slug === slugify(decoded));
+    if (direct) return direct;
+    const legacy = bundles.filter(b => [...models.get(b.id).aliases].some(alias =>
+        alias === decoded || (decoded && slugify(alias) === decoded)));
+    if (legacy.length !== 1) return null;
+    const bundle = legacy[0];
+    // Retain the original configuration when a legacy title unambiguously
+    // identifies it. Never infer a CPU from an unrelated family member.
+    const candidates = models.get(bundle.id).units.filter(u => {
+        const title = clean(units.get(u.id).raw.common_model);
+        const cpu = /\bi[3579]\b/i.exec(title)?.[0];
+        return (title === decoded || slugify(title) === decoded) &&
+            (!cpu || u.specs.processor.toLowerCase().includes(cpu.toLowerCase()));
+    });
+    const configs = new Set(candidates.map(u => JSON.stringify(u.specs)));
+    if (configs.size !== 1) return bundle;
+    const best = candidates.reduce((a, b) => a.price <= b.price ? a : b);
+    return { ...bundle, legacyVariant: best.configuration };
 }
 
 /** All serialized units for one model. */

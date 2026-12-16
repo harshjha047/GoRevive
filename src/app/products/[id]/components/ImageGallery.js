@@ -72,6 +72,11 @@ export default function ImageGallery({ mainImage, setMainImage, galleryImages, a
                 )}
             </div>
 
+            {qcHref && (
+                <p className="mt-3 text-center text-xs text-gray-600">
+                    QC for serial <b>{qcHref.split('/').pop()}</b> · <a className="underline" href="#units">Choose another unit</a>
+                </p>
+            )}
             <div className="flex gap-2">
                 {qcHref && (
                     <Link href={qcHref} className="flex h-10 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] border border-[#D6E2DB] bg-white text-[13px] font-semibold text-[#1B5E3B] hover:bg-[#F7FAF8]">
