@@ -1,4 +1,4 @@
-import AboutPage from "@/components/module/About/AboutPage";
+import { Icon } from "@/components/utils/UI/Icons/Icon";
 import { pageMetadata } from "@/lib/site";
 
 export const metadata = pageMetadata({
