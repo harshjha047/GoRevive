@@ -11,6 +11,8 @@ import SmartImage from '../UI/SmartImage';
 import { useAuth } from '../Context/AuthContext';
 import { imageUrl } from '@/lib/site';
 
+import { deliveryLocation } from '@/lib/deliveryLocation.mjs';
+
 const locationKey = 'gorevive.deliveryPreference';
 function subscribe(listener) {
     window.addEventListener('storage', listener);
@@ -25,27 +27,46 @@ function readLocation() {
     catch { return ''; }
 }
 
-function DeliveryPreference() {
+function DeliveryPreference({ user, cityHint }) {
     const dialog = useRef(null);
     const saved = useSyncExternalStore(subscribe, readLocation, () => '');
-    const [fallback, setFallback] = useState('');
-    const label = fallback || saved;
+    // Account overrides live only for this component and reset on account changes.
+    const [override, setOverride] = useState(null);
+    const [error, setError] = useState('');
+    const { isInitializing } = useAuth();
+    const manual = override ?? (user || isInitializing ? '' : saved);
+    const { city, pin, source } = deliveryLocation(user, manual, cityHint);
+    const label = [city, pin].filter(Boolean).join(' ');
     function save(value) {
+        if (value && deliveryLocation(null, value, '').source !== 'manual') {
+            setError('Check your city and six-digit PIN.');
+            return;
+        }
+        setError('');
+        if (user) {
+            setOverride(value);
+            dialog.current.close();
+            return;
+        }
         try {
             if (value) localStorage.setItem(locationKey, value);
             else localStorage.removeItem(locationKey);
             window.dispatchEvent(new Event(locationKey));
-            setFallback('');
-        } catch { setFallback(value); }
+            setOverride(null);
+        } catch { setOverride(value); }
         dialog.current.close();
     }
     return (
         <>
-            <button type="button" aria-haspopup="dialog" onClick={() => dialog.current.showModal()}
+            <button type="button" disabled={isInitializing} aria-haspopup="dialog" onClick={() => {
+                setError('');
+                dialog.current.querySelector('form').reset();
+                dialog.current.showModal();
+            }}
                 className="flex items-center gap-1.5 text-left min-w-0 max-w-[32vw] lg:max-w-48">
                 <MapPin className="shrink-0 text-green-800" size={19} />
                 <span className="min-w-0">
-                    <span className="block text-xs text-gray-600">Deliver to</span>
+                    <span className="block text-xs text-gray-600">{source === 'estimated' ? 'Near you' : 'Deliver to'}</span>
                     <span className="block truncate text-xs sm:text-sm font-semibold">{label || 'City / PIN'}</span>
                 </span>
                 <ChevronDown className="hidden sm:block shrink-0 text-gray-500" size={15} />
@@ -61,17 +82,22 @@ function DeliveryPreference() {
                         <h2 className="text-lg font-bold">Delivery preference</h2>
                         <button type="button" aria-label="Close" onClick={() => dialog.current.close()}><X size={20} /></button>
                     </div>
-                    <p className="text-sm text-gray-600">Saved on this device only. Confirm your address and delivery availability at checkout.</p>
+                    <p className="text-sm text-gray-600">
+                        {source === 'estimated' && 'Your city is approximate. '}
+                        {user ? 'Changes here won’t edit your account address.' : 'Your selection is saved on this device.'}
+                        {' '}Confirm delivery at checkout.
+                    </p>
                     <label className="text-sm">City
                         <input name="city" autoComplete="address-level2" required pattern=".*[^ ].*" maxLength={50}
-                            defaultValue={label.slice(0, -7)} className="block w-full rounded-xl border p-3 mt-1" />
+                            defaultValue={city} className="block w-full rounded-xl border p-3 mt-1" />
                     </label>
                     <label className="text-sm">PIN code
                         <input name="pin" inputMode="numeric" autoComplete="postal-code" required pattern="[1-9][0-9]{5}"
-                            maxLength={6} defaultValue={label.slice(-6)} className="block w-full rounded-xl border p-3 mt-1" />
+                            maxLength={6} defaultValue={pin} className="block w-full rounded-xl border p-3 mt-1" />
                     </label>
                     <button type="submit" className="bg-gray-900 text-white rounded-full py-3">Save</button>
-                    {label && <button type="button" onClick={() => save('')}>Clear preference</button>}
+                    {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+                    {manual && <button type="button" onClick={() => save('')}>{user ? 'Use account location' : 'Clear preference'}</button>}
                 </form>
             </dialog>
         </>
@@ -79,7 +105,7 @@ function DeliveryPreference() {
 }
 
 export function Header() {
-    const { isAuthenticated } = useAuth();
+    const { isAuthenticated, user, cityHint } = useAuth();
     const [open, setOpen] = useState(false);
     const toggle = useRef(null);
     const close = () => setOpen(false);
@@ -91,7 +117,8 @@ export function Header() {
                     <SmartImage src={imageUrl('images/brand_logo.png')} alt="GoRevive"
                         width={240} height={80} priority className="object-contain w-[68px] sm:w-24 lg:w-28 h-12 lg:h-[60px]" />
                 </Link>
-                <DeliveryPreference />
+                <DeliveryPreference key={user ? 'account:' + user.crm_party_code : 'guest'}
+                    user={user} cityHint={cityHint} />
                 <div className="order-last w-full lg:order-none lg:flex-1 lg:max-w-[780px] min-w-0"
                     onFocus={close}>
                     <SearchBar onSearch={close} />
