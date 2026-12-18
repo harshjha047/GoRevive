@@ -8,12 +8,14 @@ const AuthContext = createContext(undefined);
 
 export const AuthProvider = ({ children }) => {
     const [user, setUser] = useState(null);
+    const [cityHint, setCityHint] = useState('');
     const [isInitializing, setIsInitializing] = useState(true);
 
     useEffect(() => {
         const checkUser = async () => {
             try {
                 const response = await api.get('/auth/me');
+                setCityHint(response.data.cityHint || '');
                 setUser(response.data.user);
             } catch (error) {
                 if (error.response?.status !== 401) {
@@ -46,12 +48,13 @@ export const AuthProvider = ({ children }) => {
 
     const value = useMemo(() => ({
         user,
+        cityHint,
         isAuthenticated: !!user,
         isInitializing,
         loading: isInitializing,
         login,
         logout,
-    }), [user, isInitializing, login, logout]);
+    }), [user, cityHint, isInitializing, login, logout]);
 
     return (
         <AuthContext.Provider value={value}>
