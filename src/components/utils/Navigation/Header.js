@@ -112,21 +112,28 @@ export function Header() {
     return (
         <header className="sticky top-0 z-50 bg-white border-b border-gray-100 text-gray-900"
             onKeyDown={e => { if (open && e.key === 'Escape') { close(); toggle.current?.focus(); } }}>
-            <div className="mx-auto max-w-[1680px] px-3 sm:px-6 lg:px-10 flex flex-wrap items-center gap-x-2 sm:gap-x-5 lg:gap-x-8 gap-y-2 py-2 lg:py-3">
+            {/* Phones (< sm): one row of tree icon, search and cart.
+                Tablet and up: full logo, delivery location, search, cart and account. */}
+            <div className="mx-auto max-w-[1680px] px-3 sm:px-6 lg:px-10 flex flex-nowrap sm:flex-wrap items-center gap-x-2.5 sm:gap-x-5 lg:gap-x-8 gap-y-2 py-2 lg:py-3">
                 <Link href="/" aria-label="GoRevive home" onClick={close} className="shrink-0">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src="/images/gorevive-tree.webp" alt="GoRevive" width={40} height={40}
+                        className="block sm:hidden w-10 h-10 object-contain" />
                     <SmartImage src={imageUrl('images/brand_logo.png')} alt="GoRevive"
-                        width={240} height={80} priority className="object-contain w-[68px] sm:w-24 lg:w-28 h-12 lg:h-[60px]" />
+                        width={240} height={80} priority className="hidden sm:block object-contain sm:w-24 lg:w-28 h-12 lg:h-[60px]" />
                 </Link>
-                <DeliveryPreference key={user ? 'account:' + user.crm_party_code : 'guest'}
-                    user={user} cityHint={cityHint} />
-                <div className="order-last w-full lg:order-none lg:flex-1 lg:max-w-[780px] min-w-0"
+                <div className="hidden sm:flex min-w-0">
+                    <DeliveryPreference key={user ? 'account:' + user.crm_party_code : 'guest'}
+                        user={user} cityHint={cityHint} />
+                </div>
+                <div className="flex-1 min-w-0 sm:order-last sm:w-full sm:flex-none lg:order-none lg:flex-1 lg:max-w-[780px]"
                     onFocus={close}>
                     <SearchBar onSearch={close} />
                 </div>
-                <div className="ml-auto flex items-center gap-1 sm:gap-3">
-                    <div className="hidden sm:block"><CartNav /></div>
+                <div className="shrink-0 sm:ml-auto flex items-center gap-1 sm:gap-3">
+                    <CartNav />
                     <Link onClick={close} href={isAuthenticated ? '/dashboard' : '/login'}
-                        className="rounded-full bg-gray-900 px-3 sm:px-6 py-2.5 lg:py-3 text-xs sm:text-sm text-white font-semibold hover:bg-green-900">
+                        className="hidden sm:inline-flex rounded-full bg-gray-900 px-6 py-2.5 lg:py-3 text-sm text-white font-semibold hover:bg-green-900">
                         {isAuthenticated ? 'Account' : 'Login'}
                     </Link>
                     {/* <button type="button" ref={toggle} aria-label="Toggle navigation" aria-expanded={open}
