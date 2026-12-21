@@ -9,6 +9,8 @@ import { withBrand } from "@/lib/site";
 // Prices from /api/products are per unit before GST (the product page shows
 // "/ unit + GST"). Change this one line if pricing moves to tax-inclusive.
 export const PRICE_NOTE = "Per unit · excl. GST";
+// Shown once under each row on phones. Keep in step with PRICE_NOTE.
+export const ROW_PRICE_NOTE = "Prices per unit, excl. GST";
 
 // Same threshold as the existing product cards.
 const LOW_STOCK_LIMIT = 5;
@@ -20,7 +22,7 @@ const inr = (n) => currency.format(n).replace(/\s/g, "");
 const FADE = "linear-gradient(to bottom, #000 50%, transparent 50%), linear-gradient(to right, #000 62%, transparent 100%)";
 const TITLE_FADE = { maskImage: FADE, WebkitMaskImage: FADE };
 
-function ProductTitle({ children }) {
+function ProductTitle({ children, className = "h-[2.6em] font-display text-[17px] font-bold leading-[1.3] text-[#0B2136] lg:text-[18px]" }) {
   const ref = useRef(null);
   const [overflowing, setOverflowing] = useState(false);
 
@@ -39,7 +41,7 @@ function ProductTitle({ children }) {
       ref={ref}
       title={typeof children === "string" ? children : undefined}
       style={overflowing ? TITLE_FADE : undefined}
-      className="h-[2.6em] overflow-hidden font-display text-[17px] font-bold leading-[1.3] text-[#0B2136] lg:text-[18px]"
+      className={`overflow-hidden ${className}`}
     >
       {children}
     </h3>
@@ -137,6 +139,65 @@ export const PopoutProductCard = React.memo(function PopoutProductCard({ product
   );
 });
 
+/**
+ * Phone-size version of the card: three fit across a phone screen. Shows
+ * brand, two-line title, grades and price; the "per unit" note is shown once
+ * under the row instead of on every card.
+ */
+export const CompactProductCard = React.memo(function CompactProductCard({ product }) {
+  const href = productPath(product);
+  const name = withBrand(product.brand, product.model);
+  const hasDiscount = product.mrp > product.startingPrice && product.startingPrice > 0;
+  const discountPercent = hasDiscount ? Math.round(((product.mrp - product.startingPrice) / product.mrp) * 100) : 0;
+  const conditions = product.availableConditions || [];
+
+  return (
+    <Link
+      href={href}
+      aria-label={`Pre-owned ${name}${product.startingPrice > 0 ? `, from ${inr(product.startingPrice)}` : ""}`}
+      className="relative block h-[196px] rounded-[14px] outline-none focus-visible:ring-2 focus-visible:ring-g500 focus-visible:ring-offset-2"
+    >
+      <span className="absolute inset-x-0 bottom-[2px] top-[46px] rounded-[14px] border border-gray-200/80 bg-white shadow-[0_6px_16px_rgba(17,24,39,0.07)]">
+        <span className="absolute inset-x-0 bottom-0 flex flex-col gap-[3px] px-[9px] pb-[9px]">
+          <span className="truncate font-display text-[9.5px] font-bold uppercase tracking-[0.08em] text-g600">{product.brand}</span>
+          <ProductTitle className="h-[2.5em] font-display text-[12px] font-bold leading-[1.25] text-[#0B2136]">{product.model}</ProductTitle>
+          <span className="truncate text-[10px] font-medium text-gray-500">
+            {conditions.length > 0 ? `Grade ${conditions.join(" · ")}` : "\u00a0"}
+          </span>
+          {product.startingPrice > 0 ? (
+            <span className="mt-px flex flex-wrap items-baseline gap-x-1">
+              <span className="font-display text-[15px] font-extrabold leading-tight text-[#111827]">{inr(product.startingPrice)}</span>
+              {hasDiscount && <span className="text-[10px] font-bold text-[#1B7A2E]">{discountPercent}% off</span>}
+            </span>
+          ) : (
+            <span className="font-display text-[12px] font-bold text-[#111827]">Price on request</span>
+          )}
+        </span>
+      </span>
+      <span className="absolute inset-x-0 top-0 flex h-[72px] items-end justify-center">
+        <span className="relative block h-[72px] w-[86%]">
+          <SmartImage
+            src={product.image}
+            alt={`Pre-owned ${name}`}
+            fill
+            sizes="34vw"
+            className="object-contain object-bottom mix-blend-multiply"
+          />
+        </span>
+      </span>
+    </Link>
+  );
+});
+
+function CompactProductCardSkeleton() {
+  return (
+    <div className="relative h-[196px] animate-pulse" aria-hidden="true">
+      <div className="absolute inset-x-[10%] top-0 h-[72px] rounded-xl bg-gray-100" />
+      <div className="absolute inset-x-0 bottom-[2px] top-[46px] rounded-[14px] border border-gray-100 bg-white" />
+    </div>
+  );
+}
+
 export function PopoutProductCardSkeleton() {
   return (
     <div className="relative h-[390px] animate-pulse" aria-hidden="true">
@@ -147,26 +208,32 @@ export function PopoutProductCardSkeleton() {
 }
 
 /**
- * A row of pop-out cards: a swipeable strip on phones, four columns on desktop.
+ * A row of product cards. Phones: three compact cards in one row, with the
+ * price note once underneath. Tablet: two pop-out cards per row. Desktop: four.
  * items: [{ product, tag? }]
  */
+const PHONE_COUNT = 3;
+
 export function PopoutProductRow({ items = [], isLoading = false, label }) {
   if (!isLoading && items.length === 0) return null;
+  const phoneItems = items.slice(0, PHONE_COUNT);
   return (
     <div>
-      {label && <p className="mb-1 font-display text-[15px] font-semibold text-gray-700">{label}</p>}
-      <div className="-mx-4 flex snap-x snap-mandatory gap-5 overflow-x-auto px-4 pb-2 scrollbar-hide sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-4 lg:gap-6">
+      {label && <p className="mb-1.5 font-display text-[13px] font-semibold text-gray-700 sm:mb-1 sm:text-[15px]">{label}</p>}
+
+      {/* Phones */}
+      <div className="grid grid-cols-3 gap-2 sm:hidden">
         {isLoading
-          ? Array.from({ length: 4 }, (_, i) => (
-              <div key={i} className="w-[78%] shrink-0 snap-start sm:w-auto">
-                <PopoutProductCardSkeleton />
-              </div>
-            ))
-          : items.map(({ product, tag }, i) => (
-              <div key={product.id ?? i} className="w-[78%] shrink-0 snap-start sm:w-auto">
-                <PopoutProductCard product={product} tag={tag} />
-              </div>
-            ))}
+          ? Array.from({ length: PHONE_COUNT }, (_, i) => <CompactProductCardSkeleton key={i} />)
+          : phoneItems.map(({ product }, i) => <CompactProductCard key={product.id ?? i} product={product} />)}
+      </div>
+      {!isLoading && <p className="mt-1.5 text-[10.5px] text-gray-500 sm:hidden">{ROW_PRICE_NOTE}</p>}
+
+      {/* Tablet and desktop */}
+      <div className="hidden gap-5 sm:grid sm:grid-cols-2 lg:grid-cols-4 lg:gap-6">
+        {isLoading
+          ? Array.from({ length: 4 }, (_, i) => <PopoutProductCardSkeleton key={i} />)
+          : items.map(({ product, tag }, i) => <PopoutProductCard key={product.id ?? i} product={product} tag={tag} />)}
       </div>
     </div>
   );

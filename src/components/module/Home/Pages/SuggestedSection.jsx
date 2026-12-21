@@ -14,13 +14,13 @@ export default function SuggestedSection() {
   if (!isLoading && items.length === 0) return null;
 
   return (
-    <section id="suggested" aria-labelledby="suggested-heading" className="scroll-mt-24 bg-white px-4 py-12 sm:px-6 lg:px-16 lg:py-14">
+    <section id="suggested" aria-labelledby="suggested-heading" className="scroll-mt-24 bg-white px-3 pb-1 pt-5 sm:px-6 sm:py-12 lg:px-16 lg:py-14">
       <div className="mx-auto max-w-[1312px]">
-        <div className="mb-7 flex items-center justify-between">
-          <h2 id="suggested-heading" className="font-display text-2xl font-bold text-[#111827] lg:text-[26px]">
+        <div className="mb-1.5 flex items-center justify-between sm:mb-7">
+          <h2 id="suggested-heading" className="font-display text-sm font-bold text-[#111827] sm:text-2xl lg:text-[26px]">
             Suggested for you
           </h2>
-          <Link href="/products" className="flex items-center gap-1.5 text-[15px] font-semibold text-g600 hover:text-g500">
+          <Link href="/products" className="flex items-center gap-1.5 text-sm font-semibold text-g600 hover:text-g500 sm:text-[15px]">
             View all <span aria-hidden="true">→</span>
           </Link>
         </div>

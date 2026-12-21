@@ -36,7 +36,8 @@ export default function HomeCategoryStrip() {
   if (categories.length === 0) return null;
 
   return (
-    <div className="mx-auto max-w-[1440px] px-4 pt-4 sm:px-6 lg:px-16">
+    // Phones: no card frame around the strip, so it sits flush under the header.
+    <div className="mx-auto max-w-[1440px] pt-1 sm:px-6 sm:pt-4 lg:px-16 max-sm:[&>nav]:mb-0 max-sm:[&>nav]:rounded-none max-sm:[&>nav]:border-0 max-sm:[&>nav]:shadow-none">
       <CategoryStrip categories={categories} active={NONE_SELECTED} onPick={onPick} />
     </div>
   );
