@@ -47,10 +47,10 @@ export default function OfferBanners({ initialBanners = [] }) {
 
   if (isLoadingBanners && banners.length === 0) {
     return (
-      <section id="offers" aria-label="Offers" className="bg-white py-8">
+      <section id="offers" aria-label="Offers" className="bg-white pt-3 sm:py-8">
         <div className="flex gap-6 overflow-hidden px-4 sm:px-6 lg:px-16" aria-hidden="true">
           {[0, 1, 2].map((i) => (
-            <div key={i} className="aspect-[2.5/1] w-[88%] shrink-0 animate-pulse rounded-[22px] bg-gray-100 md:w-[46%]" />
+            <div key={i} className="aspect-[2.5/1] w-[82%] shrink-0 animate-pulse rounded-2xl bg-gray-100 sm:rounded-[22px] md:w-[46%]" />
           ))}
         </div>
       </section>
@@ -59,13 +59,13 @@ export default function OfferBanners({ initialBanners = [] }) {
   if (banners.length === 0) return null;
 
   return (
-    <section id="offers" aria-label="Offers" className="scroll-mt-24 bg-white py-8 lg:py-10">
-      <ul className="flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-px-4 px-4 pb-2 scrollbar-hide sm:scroll-px-6 sm:px-6 md:gap-6 lg:scroll-px-16 lg:px-16">
+    <section id="offers" aria-label="Offers" className="scroll-mt-24 bg-white pt-3 sm:py-8 lg:py-10">
+      <ul className="flex snap-x snap-mandatory gap-2.5 overflow-x-auto scroll-px-4 px-4 pb-1 scrollbar-hide sm:gap-4 sm:pb-2 sm:scroll-px-6 sm:px-6 md:gap-6 lg:scroll-px-16 lg:px-16">
         {banners.map((b, i) => {
           const alt = b.title || b.banner_title || b.banner_name || `GoRevive offer on pre-owned IT hardware – ${i + 1}`;
           return (
-            <li key={b.bannerUrl || i} className="w-[88%] shrink-0 snap-start md:w-[46%]">
-              <span className="relative block aspect-[2.5/1] overflow-hidden rounded-[22px] bg-gray-100">
+            <li key={b.bannerUrl || i} className="w-[82%] shrink-0 snap-start md:w-[46%]">
+              <span className="relative block aspect-[2.5/1] overflow-hidden rounded-2xl bg-gray-100 sm:rounded-[22px]">
                 <BannerImage src={b.bannerUrl} alt={alt} priority={i === 0} />
               </span>
             </li>

@@ -58,9 +58,9 @@ export default function CategoriesSection() {
   if (!isLoading && tiles.length === 0) return null;
 
   return (
-    <section id="categories" aria-labelledby="categories-heading" className="scroll-mt-24 bg-white px-4 py-12 sm:px-6 lg:px-16 lg:py-14">
+    <section id="categories" aria-labelledby="categories-heading" className="scroll-mt-24 bg-white px-3 pb-1 pt-5 sm:px-6 sm:py-12 lg:px-16 lg:py-14">
       <div className="mx-auto max-w-[1312px]">
-        <h2 id="categories-heading" className="mb-6 font-display text-2xl font-bold text-[#111827] lg:text-[26px]">
+        <h2 id="categories-heading" className="mb-3 font-display text-sm font-bold text-[#111827] sm:mb-6 sm:text-2xl lg:text-[26px]">
           Shop by category
         </h2>
 
@@ -93,7 +93,7 @@ export default function CategoriesSection() {
           </li>
         </ul>
 
-        <div className="mt-10">
+        <div className="mt-5 sm:mt-10">
           <PopoutProductRow items={picks} isLoading={isLoading && picks.length === 0} label="A pick from each category" />
         </div>
       </div>
