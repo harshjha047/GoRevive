@@ -1,6 +1,7 @@
 import { Plus_Jakarta_Sans, DM_Sans, Playfair_Display } from "next/font/google";
 import "./globals.css";
 import { Header } from "@/components/utils/Navigation/Header";
+import { BottomNav } from "@/components/utils/Navigation/BottomNav";
 import { Toaster } from "react-hot-toast";
 import { AuthProvider } from '@/components/utils/Context/AuthContext';
 import { DashboardProvider } from "@/components/utils/Context/DashboardContext";
@@ -138,6 +139,7 @@ export default function RootLayout({ children }) {
               <Header />
               <main id="main-content">{children}</main>
               <Footer />
+              <BottomNav />
               <Toaster position="top-left" />
             </CartProvider>
           </AuthProvider>
