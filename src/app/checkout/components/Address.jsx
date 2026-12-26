@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import AddressForm from './AddressForm'
 
-function Address({addresses, selectedAddressId, setSelectedAddressId, isLoadingAddresses, handleProceedToVerification, onAddAddress, defaultName, defaultMobile }) {
+function Address({individual, addresses, selectedAddressId, setSelectedAddressId, isLoadingAddresses, handleProceedToVerification, onAddAddress, defaultName, defaultMobile }) {
     const [showForm, setShowForm] = useState(false)
     const formOpen = showForm || (!isLoadingAddresses && addresses.length === 0)
     const save = async (values) => { if (await onAddAddress(values)) setShowForm(false) }
@@ -58,7 +58,7 @@ function Address({addresses, selectedAddressId, setSelectedAddressId, isLoadingA
                 disabled={!selectedAddressId}
                 className="w-full mt-6 bg-[#0B2136] text-white font-bold py-4 rounded-xl hover:bg-[#1B5E3B] transition-colors disabled:opacity-50"
             >
-                Proceed to Verification
+                {individual ? 'Review order' : 'Proceed to Verification'}
             </button>
         </div>
     )

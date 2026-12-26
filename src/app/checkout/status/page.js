@@ -127,7 +127,7 @@ function StatusContent() {
                 <svg className="w-12 h-12" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M5 13l4 4L19 7" /></svg>
             </div>
             <h1 className="text-4xl font-black text-[#0B2136] mb-2">Payment Successful!</h1>
-            <p className="text-gray-500 text-lg mb-2">Thank you for your business.</p>
+            <p className="text-gray-500 text-lg mb-2">Thank you for your order.</p>
             <p className="text-sm font-mono bg-gray-100 px-4 py-2 rounded-lg text-gray-600 mb-10">
                 Order ID: <strong>{orderId}</strong>
             </p>

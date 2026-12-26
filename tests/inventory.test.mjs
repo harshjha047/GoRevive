@@ -18,7 +18,7 @@ const hooks = registerHooks({
         return next(name, context);
     },
 });
-const { getProductBundles, getUnitsByIds, getUnitsForModel, toUnit, findBundle } =
+const { getProductBundles, getUnitsByIds, getUnitsForModel, toUnit, findBundle, resolveGuestUnits } =
     await import('../src/lib/server/inventory.js');
 hooks.deregister();
 
@@ -272,4 +272,18 @@ test('cart route rejects stale mixed batches before PHP and allocates the exact 
         handle.deregister();
         delete globalThis.sent;
     }
+});
+
+test('guest reference follows one unit across buyer prices and expires after a spec change', async () => {
+    await load([row('x1'), row('x2')]);
+    const units = await getUnitsByIds(['x1','x2'], 'customer');
+    const { guestRef, price } = units.get('x1').unit;
+    assert.match(guestRef,/^[a-f0-9]{24}$/);
+    assert.notEqual(guestRef,units.get('x2').unit.guestRef);
+    assert.equal(price,36500);
+    const retailer = (await resolveGuestUnits([guestRef],'retailer')).get(guestRef);
+    assert.equal(retailer.id,'x1');
+    assert.equal(retailer.price,31000);
+    await load([row('x1',{memory_ram:'8GB'})]);
+    assert.equal((await resolveGuestUnits([guestRef],'customer')).size,0);
 });

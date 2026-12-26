@@ -41,7 +41,7 @@ export default function OrderSummary({ formatCurrency }) {
         
         <div className="border-t border-gray-100 pt-4 mb-8">
           <div className="flex justify-between items-end">
-            <span className="text-gray-900 font-bold">Total Request</span>
+            <span className="text-gray-900 font-bold">Order total</span>
             <span className="text-2xl font-black text-[#0B2136]">
               {formatCurrency(totals.total)}
             </span>

@@ -5,7 +5,7 @@ const ITEMS = [
     { src: '/images/cpcb-authorised-e-waste-recycler-logo.svg', title: 'CPCB Authorised', sub: 'E-waste handling' },
     { src: '/images/iso-9001-2015-certified-it-refurbisher.png', title: 'ISO 9001:2015', sub: 'Quality management' },
     { src: '/images/nist-800-88-certified-data-erasure.jpg', title: 'NIST 800-88', sub: 'Data erasure' },
-    { src: '/images/gst-registered-business.webp', title: 'GST Invoice', sub: 'Input tax credit ready' },
+    { src: '/images/gst-registered-business.webp', title: 'GST Invoice', sub: 'Provided with your order' },
 ];
 
 export default function TrustStrip() {

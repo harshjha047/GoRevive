@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { jwtVerify } from 'jose';
 
 // Pages that need a signed-in user.
-const PROTECTED = ['/dashboard', '/order', '/checkout', '/cart'];
+const PROTECTED = ['/dashboard', '/order', '/checkout'];
 
 // Host redirect is opt-in so preview/staging domains keep working.
 const canonicalHost = () => {

@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import toast from 'react-hot-toast';
 import { useAuth } from '@/components/utils/Context/AuthContext';
+import { guestKey, readGuest } from '@/lib/guestCart.mjs';
 import api from '@/lib/apiClient';
 import { computeOrderTotals } from '@/lib/pricing';
 import { useWarrantyIds, setWarranty } from '@/lib/warrantyStore';
@@ -17,6 +18,20 @@ export const CartProvider = ({ children }) => {
 
     const { user, isAuthenticated, isInitializing } = useAuth();
     const userCode = user?.crm_party_code;
+    const [guestItems, setGuestItems] = useState([]);
+    useEffect(() => {
+        const refresh = () => {
+            try { setGuestItems(readGuest()); }
+            catch { setGuestItems([]); }
+        };
+        refresh();
+        window.addEventListener(guestKey, refresh);
+        window.addEventListener('storage', refresh);
+        return () => {
+            window.removeEventListener(guestKey, refresh);
+            window.removeEventListener('storage', refresh);
+        };
+    }, []);
 
     // Extended-warranty choices, limited to units actually in the cart.
     const savedWarrantyIds = useWarrantyIds(userCode);
@@ -141,7 +156,8 @@ export const CartProvider = ({ children }) => {
 
     const value = useMemo(() => ({
         cartItems,
-        cartCount: totals.units,
+        guestItems,
+        cartCount: isAuthenticated ? totals.units : guestItems.length,
         cartSubtotal: totals.subtotal,
         cartTotals: totals,
         warrantyIds,
@@ -154,7 +170,7 @@ export const CartProvider = ({ children }) => {
         addMultipleToCart,
         removeMultipleFromCart,
         clearCart,
-    }), [cartItems, totals, warrantyIds, toggleWarranty, loading, fetchServerCart, addToCart, removeFromCart, decrementCartQuantity, addMultipleToCart, removeMultipleFromCart, clearCart]);
+    }), [guestItems, isAuthenticated, cartItems, totals, warrantyIds, toggleWarranty, loading, fetchServerCart, addToCart, removeFromCart, decrementCartQuantity, addMultipleToCart, removeMultipleFromCart, clearCart]);
 
     return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 };

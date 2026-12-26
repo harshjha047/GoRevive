@@ -27,7 +27,7 @@ const STEPS = [
 
 export default function CheckoutPage() {
     const router = useRouter();
-    const { user, isAuthenticated, loading: authLoading } = useAuth();
+    const { user, isAuthenticated, loading: authLoading, logout } = useAuth();
     const { cartItems, loading: cartLoading, removeFromCart, warrantyIds } = useCart();
 
     const [currentStep, setCurrentStep] = useState(1);
@@ -167,6 +167,7 @@ export default function CheckoutPage() {
     // ==========================================
     const handleProceedToVerification = () => {
         if (!selectedAddressId) return toast.error("Please select a shipping address.");
+        if (user?.individual) return handleProceedToSummary();
         setCurrentStep(2);
         fetchKycStatus();
     };
@@ -241,7 +242,7 @@ export default function CheckoutPage() {
     };
 
     const handleProceedToSummary = () => {
-        if (!kycAllowsOrder(kyc)) return toast.error("Please upload your business documents first.");
+        if (!user?.individual && !kycAllowsOrder(kyc)) return toast.error("Please upload your business documents first.");
 
         const outOfStockIds = cartItems
             .filter(item => item.product.isStock !== "Available" || item.product.stock < item.quantity)
@@ -251,6 +252,7 @@ export default function CheckoutPage() {
 
         if (outOfStockIds.length > 0) {
             toast.error("Some items in your cart are no longer available.");
+            if (user?.individual) router.push("/cart");
         } else {
             setCurrentStep(3);
         }
@@ -332,7 +334,7 @@ export default function CheckoutPage() {
             const message = detail ? `${baseMessage} (${detail})` : baseMessage;
             if (error.response?.data?.unavailable) setUnavailableItems(error.response.data.unavailable);
             // Documents went missing since step 2: send the buyer back to upload them.
-            if (error.response?.data?.code === 'KYC_MISSING') { setCurrentStep(2); fetchKycStatus(); }
+            if (error.response?.data?.code === 'KYC_MISSING') { if (user?.individual) window.location.reload(); else { setCurrentStep(2); fetchKycStatus(); } }
             toast.error(message, { id: toastId });
             setIsInitiatingPayment(false);
         }
@@ -345,8 +347,16 @@ export default function CheckoutPage() {
     // ==========================================
     // RENDER HELPERS
     // ==========================================
-    if (authLoading || cartLoading) {
+    if (authLoading || cartLoading || !isAuthenticated) {
         return <div className="min-h-screen bg-[#F8FAFC] flex justify-center py-20"><div className="w-10 h-10 border-4 border-[#1B5E3B]/20 border-t-[#1B5E3B] rounded-full animate-spin"></div></div>;
+    }
+
+    if (!['individual', 'business'].includes(user?.accountType)) {
+        return <section className="mx-auto max-w-lg px-6 py-20">
+            <h1 className="text-2xl font-bold">We couldn’t confirm your account type</h1>
+            <p className="my-4">Sign in again to refresh your account. If this continues, contact support before uploading any documents.</p>
+            <button type="button" onClick={logout} className="rounded-full bg-green-950 px-5 py-3 text-white">Sign out</button>
+        </section>;
     }
 
     return (
@@ -354,7 +364,8 @@ export default function CheckoutPage() {
             <div className="container mx-auto px-4 max-w-[1000px]">
 
                 {/* Stepper Header */}
-                <StepperHeader currentStep={currentStep} STEPS={STEPS} />
+                <StepperHeader currentStep={user?.individual && currentStep > 2 ? currentStep - 1 : currentStep}
+                    STEPS={user?.individual ? STEPS.filter(s => s.id !== 2).map((s, i) => ({ ...s, id: i + 1 })) : STEPS} />
 
                 <div className="flex flex-col lg:flex-row gap-8 mt-16">
                     {/* LEFT COLUMN: Main Steps */}
@@ -362,7 +373,7 @@ export default function CheckoutPage() {
 
                         {/* STEP 1: ADDRESS */}
                         {currentStep === 1 && (
-                            <Address
+                            <Address individual={user?.individual}
                                 addresses={addresses}
                                 selectedAddressId={selectedAddressId}
                                 setSelectedAddressId={setSelectedAddressId}
@@ -375,7 +386,7 @@ export default function CheckoutPage() {
                         )}
 
                         {/* STEP 2: VERIFICATION */}
-                        {currentStep === 2 && (
+                        {currentStep === 2 && !user?.individual && (
                             <Verification
                                 isVerifying={isVerifying}
                                 kyc={kyc}
@@ -413,7 +424,7 @@ export default function CheckoutPage() {
                     </div>
 
                     {/* RIGHT COLUMN: Permanent Sidebar Summary */}
-                    <SidebarSummary
+                    <SidebarSummary individual={user.individual}
                         cartItems={cartItems}
                         totals={totals}
                         totalRequestAmount={totalRequestAmount}

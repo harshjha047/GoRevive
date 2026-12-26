@@ -1,4 +1,5 @@
 import 'server-only';
+import { buyerType, matchesCustomerCart } from './buyer.mjs';
 import { scheduleConversion } from './searchAnalytics';
 import { createHash } from 'node:crypto';
 import { phpPost, isTrue } from './php';
@@ -17,7 +18,9 @@ import { logStep, fileLogOn } from './checkoutLog';
 
 export async function getServerCart(crmPartyCode, { logOrder } = {}) {
     const payload = await phpPost('view_cart.php', { userid: crmPartyCode }, { logOrder });
-    if (!isTrue(payload) || !Array.isArray(payload?.data?.cartdata)) return [];
+    if (!isTrue(payload) || !Array.isArray(payload?.data?.cartdata)) {
+        throw new Error('Unable to confirm CRM cart contents');
+    }
 
     const categoryOf = await getCartCategoryResolver();
     return payload.data.cartdata.map((item) => {
@@ -96,17 +99,21 @@ export async function createOrder(user, { addressId, gateway, warrantyIds = [] }
     // Made first so the cart read below already lands in this order's log file.
     const orderId = `GR_${user.crm_party_code}_${Date.now()}`;
     await logStep(orderId, 'createOrder: started', { crm_party_code: user.crm_party_code, addressId, gateway, warrantyIds_from_browser: warrantyIds });
+    const type = buyerType(user);
+    if (type === 'unknown') throw new OrderError('We could not confirm your account type. Sign out and sign in again.', { code: 'ACCOUNT_TYPE_UNKNOWN' });
+    const consumer = type === 'individual';
+    const channel = consumer ? 'B2C' : 'B2B';
     const [items, walletBalance, address, kyc] = await Promise.all([
         getServerCart(user.crm_party_code, { logOrder: orderId }),
         getWalletBalance(user.crm_party_code),
         resolveAddress(user, addressId),
-        fetchKycState(user.crm_party_code),
+        consumer ? null : fetchKycState(user.crm_party_code),
     ]);
 
     // Business documents must be uploaded. They do not have to be approved yet:
     // the accounts team verifies them manually, so approval is not checked here.
-    if (!kyc) throw new OrderError('We could not check your business documents. Please try again in a moment.');
-    if (!kycAllowsOrder(kyc)) throw new OrderError('Please upload your business documents (Aadhaar, PAN and GST certificate) before placing an order.', { code: 'KYC_MISSING' });
+    if (!consumer && !kyc) throw new OrderError('We could not check your business documents. Please try again in a moment.');
+    if (!consumer && !kycAllowsOrder(kyc)) throw new OrderError('Please upload your business documents (Aadhaar, PAN and GST certificate) before placing an order.', { code: 'KYC_MISSING' });
 
     if (items.length === 0) throw new OrderError('Your cart is empty.');
     if (!address) throw new OrderError('Please choose a valid shipping address.');
@@ -114,6 +121,14 @@ export async function createOrder(user, { addressId, gateway, warrantyIds = [] }
     const unavailable = items.filter((i) => i.product.isStock !== 'Available' || i.product.stock < i.quantity);
     if (unavailable.length) throw new OrderError('Some items in your cart are no longer available.', { unavailable: unavailable.map((i) => i.product.id) });
     if (items.some((i) => !(i.product.price > 0))) throw new OrderError('An item in your cart has no valid price. Please remove and re-add it.');
+
+    if (consumer) {
+        const { getUnitsByIds } = await import('./inventory');
+        const stock = await getUnitsByIds(items.map(i => String(i.product.id)), 'customer');
+        if (!matchesCustomerCart(items, stock)) {
+            throw new OrderError('Stock, grade or price has changed. Review your cart and re-add affected units.');
+        }
+    }
 
     // Extended warranty: only for laptops really in this cart; price set here.
     const cartIds = new Set(items.filter((i) => i.product.warrantyEligible).map((i) => String(i.product.id)));
@@ -153,8 +168,8 @@ export async function createOrder(user, { addressId, gateway, warrantyIds = [] }
                 payment_mode: paymentMode,
                 cod_charges: '',
                 payment_remark: totals.warrantyUnits
-                    ? `B2B Website Order. Extended warranty (${EXT_WARRANTY_MONTHS} months) on ${totals.warrantyUnits} unit(s): Rs ${totals.warranty}`
-                    : 'B2B Website Order',
+                    ? `${channel} Website Order. Extended warranty (${EXT_WARRANTY_MONTHS} months) on ${totals.warrantyUnits} unit(s): Rs ${totals.warranty}`
+                    : `${channel} Website Order`,
                 crm_party_code: user.crm_party_code,
                 party_name: user.cust_name,
                 party_mobile: user.mobile,
@@ -187,7 +202,8 @@ export async function createOrder(user, { addressId, gateway, warrantyIds = [] }
         warrantyUnits: totals.warrantyUnits,
         fingerprint: cartFingerprint(items, warranty),
         address,
-        kycState: kyc.state,
+        kycState: consumer ? 'not_applicable' : kyc.state,
+        channel,
     };
 }
 
@@ -225,7 +241,7 @@ export async function completeOrder(user, order, paymentReference) {
         payment_reference: paymentReference || order.orderId,
         payment_status: 'Success',
         company_gstno: '',
-        customer_gstno: user.gst_no || '',
+        customer_gstno: order.channel === 'B2C' ? '' : user.gst_no || '',
         party_name: user.cust_name,
         party_mobile: user.mobile,
         party_email: user.email,

@@ -19,6 +19,7 @@ function AuthPage() {
     const [isMounted, setIsMounted] = useState(false);
     const [step, setStep] = useState('userType');
     const [loading, setLoading] = useState(false);
+    const [individual, setIndividual] = useState(false);
     const [gstVerifying, setGstVerifying] = useState(false);
     
     // Form State
@@ -42,9 +43,12 @@ function AuthPage() {
         if (user) {
             router.replace(nextPath);
         } else {
-            const savedType = sessionStorage.getItem('userType');
-            if (savedType === 'business') setStep('phone');
-            if (savedType === 'individual') setStep('appLinks');
+            let savedType;
+            try { savedType = sessionStorage.getItem('userType'); } catch { return; }
+            if (savedType === 'business' || savedType === 'individual') {
+                setIndividual(savedType === 'individual');
+                setStep('phone');
+            }
         }
     }, [user, router, nextPath]);
 
@@ -54,12 +58,14 @@ function AuthPage() {
 
     // STEP 0: Handle User Type Selection
     const handleUserTypeSelect = (type) => {
-        sessionStorage.setItem('userType', type);
-        setStep(type === 'business' ? 'phone' : 'appLinks');
+        try { sessionStorage.setItem('userType', type); } catch { /* Session storage is optional. */ }
+        setIndividual(type === 'individual');
+        setFormData(prev => ({ ...prev, name: '', gst_no: '', pancard: '', otp: '' }));
+        setStep('phone');
     };
 
     const resetUserType = () => {
-        sessionStorage.removeItem('userType');
+        try { sessionStorage.removeItem('userType'); } catch { /* Session storage is optional. */ }
         setStep('userType');
     };
 
@@ -79,7 +85,7 @@ function AuthPage() {
                 toast.success("OTP sent to your mobile number.");
                 setStep('otp');
             } else {
-                toast.success("Welcome! Let's set up your business profile.");
+                toast.success("Welcome! Please complete your profile.");
                 setStep('register');
             }
         } catch (error) {
@@ -153,7 +159,7 @@ function AuthPage() {
         setLoading(true);
 
         try {
-            const response = await authService.register(formData);
+            const response = await authService.register({ ...formData, accountType: individual ? 'individual' : 'business' });
 
             if (response?.success && response.next === 'otp') {
                 toast.success("Registered! Enter the OTP sent to your mobile to finish.");
@@ -181,13 +187,12 @@ function AuthPage() {
                 <div className="text-center">
                     <h1 className="text-3xl font-extrabold text-gray-900 tracking-tight">
                         {step === 'userType' && 'Welcome to GoRevive'}
-                        {step === 'appLinks' && 'Get Our App'}
-                        {step === 'phone' && 'Business Login'}
+                        {step === 'phone' && (individual ? 'Individual login' : 'Business login')}
                         {step === 'otp' && 'Verify Your Login'}
-                        {step === 'register' && 'Business Details'}
+                        {step === 'register' && (individual ? 'Your details' : 'Business details')}
                     </h1>
                     {step === 'phone' && <p className="mt-2 text-sm text-gray-600">Enter your registered mobile number</p>}
-                    {step === 'register' && <p className="mt-2 text-sm text-gray-600">Please provide your GST to auto-fill details.</p>}
+                    {step === 'register' && <p className="mt-2 text-sm text-gray-600">{individual ? 'Create your GoRevive account with your name and delivery address, then verify your mobile number to sign in.' : 'Provide your GSTIN to auto-fill details.'}</p>}
                 </div>
 
                 {/* --- ACCOUNT TYPE SELECTION --- */}
@@ -198,26 +203,6 @@ function AuthPage() {
                         </button>
                         <button onClick={() => handleUserTypeSelect('individual')} className="w-full py-3.5 px-4 rounded-xl text-gray-700 bg-white border-2 border-gray-200 hover:border-brand-blue hover:text-brand-blue font-semibold transition-all">
                             I am an Individual Customer
-                        </button>
-                    </div>
-                )}
-
-                {/* --- APP LINKS FOR INDIVIDUALS --- */}
-                {step === 'appLinks' && (
-                    <div className="mt-8 space-y-6 text-center">
-                        <p className="text-gray-600 text-sm leading-relaxed bg-blue-50 p-4 rounded-lg">
-                            Our web portal is optimized for B2B orders. Individual users can access our platform easily by downloading our mobile app.
-                        </p>
-                        <div className="space-y-4">
-                            <a href="https://play.google.com/store/apps/details?id=com.gorevive.gorevive&hl=en_IN" target="_blank" rel="noopener noreferrer" className="flex items-center justify-center w-full py-3 rounded-xl text-white bg-green-600 hover:bg-green-700 font-medium transition-colors">
-                                Download for Android
-                            </a>
-                            <a href="https://apps.apple.com/in/app/gorevive/id6771653345" target="_blank" rel="noopener noreferrer" className="flex items-center justify-center w-full py-3 rounded-xl text-white bg-gray-900 hover:bg-black font-medium transition-colors">
-                                Download for iOS
-                            </a>
-                        </div>
-                        <button onClick={resetUserType} className="text-sm font-medium text-brand-blue hover:underline mt-4">
-                            ← Back
                         </button>
                     </div>
                 )}
@@ -263,7 +248,7 @@ function AuthPage() {
                         <div className="space-y-4">
                             
                             {/* GST Input with Verification Button */}
-                            <div>
+                            {!individual && <div>
                                 <label className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1 block">GST Number (Optional but recommended)</label>
                                 <div className="flex gap-2">
                                     <input name="gst_no" type="text" value={formData.gst_no} onChange={handleChange} placeholder="e.g., 03CMMPS2968B1ZX" className="block w-full px-4 py-2.5 rounded-lg border border-gray-300 focus:ring-2 focus:ring-brand-blue outline-none uppercase" />
@@ -271,22 +256,22 @@ function AuthPage() {
                                         {gstVerifying ? 'Wait...' : 'Verify'}
                                     </button>
                                 </div>
-                            </div>
+                            </div>}
 
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 border-t border-gray-100 pt-4">
                                 <div className="md:col-span-2">
-                                    <input name="name" type="text" required value={formData.name} onChange={handleChange} placeholder="Business / Trade Name" className="block w-full px-4 py-2.5 rounded-lg border border-gray-300 focus:ring-2 focus:ring-brand-blue outline-none" />
+                                    <input name="name" type="text" required value={formData.name} onChange={handleChange} placeholder={individual ? 'Full name' : 'Business / Trade Name'} className="block w-full px-4 py-2.5 rounded-lg border border-gray-300 focus:ring-2 focus:ring-brand-blue outline-none" />
                                 </div>
                                 <div className="md:col-span-2">
-                                    <input name="email" type="email" required value={formData.email} onChange={handleChange} placeholder="Business Email" className="block w-full px-4 py-2.5 rounded-lg border border-gray-300 focus:ring-2 focus:ring-brand-blue outline-none" />
+                                    <input name="email" type="email" required value={formData.email} onChange={handleChange} placeholder={individual ? 'Email address' : 'Business email'} className="block w-full px-4 py-2.5 rounded-lg border border-gray-300 focus:ring-2 focus:ring-brand-blue outline-none" />
                                 </div>
-                                <div className="md:col-span-2">
+                                {!individual && <div className="md:col-span-2">
                                     <input name="pancard" type="text" required value={formData.pancard} onChange={handleChange} placeholder="PAN Card Number" className="block w-full px-4 py-2.5 rounded-lg border border-gray-300 focus:ring-2 focus:ring-brand-blue outline-none uppercase" />
-                                </div>
+                                </div>}
                                 
                                 {/* Address Fields */}
                                 <div className="md:col-span-2">
-                                    <input name="address_1" type="text" required value={formData.address_1} onChange={handleChange} placeholder="Shop No. / Building / Street" className="block w-full px-4 py-2.5 rounded-lg border border-gray-300 focus:ring-2 focus:ring-brand-blue outline-none" />
+                                    <input name="address_1" type="text" required value={formData.address_1} onChange={handleChange} placeholder="Flat, shop, building or street" className="block w-full px-4 py-2.5 rounded-lg border border-gray-300 focus:ring-2 focus:ring-brand-blue outline-none" />
                                 </div>
                                 <div className="md:col-span-2">
                                     <input name="address_2" type="text" value={formData.address_2} onChange={handleChange} placeholder="Locality / Landmark (Optional)" className="block w-full px-4 py-2.5 rounded-lg border border-gray-300 focus:ring-2 focus:ring-brand-blue outline-none" />
@@ -296,7 +281,7 @@ function AuthPage() {
                                     <input name="city" type="text" required value={formData.city} onChange={handleChange} placeholder="City" className="block w-full px-4 py-2.5 rounded-lg border border-gray-300 focus:ring-2 focus:ring-brand-blue outline-none" />
                                 </div>
                                 <div>
-                                    <input name="pincode" type="text" required value={formData.pincode} onChange={handleChange} placeholder="Pincode" className="block w-full px-4 py-2.5 rounded-lg border border-gray-300 focus:ring-2 focus:ring-brand-blue outline-none" />
+                                    <input name="pincode" type="text" required value={formData.pincode} onChange={handleChange} placeholder="PIN code" inputMode="numeric" maxLength={6} pattern="[1-9][0-9]{5}" className="block w-full px-4 py-2.5 rounded-lg border border-gray-300 focus:ring-2 focus:ring-brand-blue outline-none" />
                                 </div>
                                 <div className="md:col-span-2">
                                     <input name="state" type="text" required value={formData.state} onChange={handleChange} placeholder="State" className="block w-full px-4 py-2.5 rounded-lg border border-gray-300 focus:ring-2 focus:ring-brand-blue outline-none" />
