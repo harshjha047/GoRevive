@@ -46,6 +46,11 @@ function SearchInput({ initial, path, params, onSearch, className = '' }) {
         return () => clearTimeout(liveTimer.current);
     }, []);
 
+    // Fetch the products page ahead of time, so clicking the search box opens it at once.
+    useEffect(() => {
+        if (!isProducts) router.prefetch('/products');
+    }, [isProducts, router]);
+
     function close() {
         setOpen(false);
         setActive(-1);

@@ -42,6 +42,8 @@ export const DashboardProvider = ({ children }) => {
     const [hasProductSnapshot, setHasProductSnapshot] = useState(false);
     const [isLoading, setIsLoading] = useState(true);
     const [isLoadingBanners, setIsLoadingBanners] = useState(true);
+    // The product list couldn't be fetched (offline, server down). Retried automatically.
+    const [loadFailed, setLoadFailed] = useState(false);
     const started = useRef(false);
 
     const load = useCallback(async () => {
@@ -69,10 +71,29 @@ export const DashboardProvider = ({ children }) => {
             productRes.data.products.every(p => Array.isArray(p?.offers))) {
             setProductData(productRes.data.products);
             setHasProductSnapshot(true);
+            setLoadFailed(false);
+        } else {
+            setLoadFailed(true);
         }
         setIsLoadingBanners(false);
         setIsLoading(false);
     }, []);
+
+    // Load again on request ("Try again"), and by itself while it keeps failing:
+    // as soon as the connection comes back, and every 20 seconds meanwhile.
+    const retry = useCallback(() => {
+        started.current = false;
+        return load();
+    }, [load]);
+    useEffect(() => {
+        if (!loadFailed) return undefined;
+        window.addEventListener('online', retry);
+        const timer = setInterval(() => { if (navigator.onLine !== false) retry(); }, 20000);
+        return () => {
+            window.removeEventListener('online', retry);
+            clearInterval(timer);
+        };
+    }, [loadFailed, retry]);
 
     const uniqueCategories = useMemo(() => [...new Set(productData.map(p => p.category).filter(Boolean))], [productData]);
     const uniqueBrands = useMemo(() => sortBrands(productData), [productData]);
@@ -85,8 +106,10 @@ export const DashboardProvider = ({ children }) => {
         uniqueBrands,
         isLoading,
         isLoadingBanners,
+        loadFailed,
         load,
-    }), [bannerData, productData, hasProductSnapshot, uniqueCategories, uniqueBrands, isLoading, isLoadingBanners, load]);
+        retry,
+    }), [bannerData, productData, hasProductSnapshot, uniqueCategories, uniqueBrands, isLoading, isLoadingBanners, loadFailed, load, retry]);
 
     return <DashboardContext.Provider value={value}>{children}</DashboardContext.Provider>;
 };

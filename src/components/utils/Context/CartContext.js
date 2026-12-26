@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import toast from 'react-hot-toast';
 import { useAuth } from '@/components/utils/Context/AuthContext';
 import { guestKey, readGuest } from '@/lib/guestCart.mjs';
@@ -12,9 +12,43 @@ const CartContext = createContext(undefined);
 
 const idOf = (unitOrId) => String(typeof unitOrId === 'object' ? (unitOrId.serialNumber || unitOrId.id) : unitOrId);
 
+const errorText = (err, fallback) => err?.response?.data?.message || err?.message || fallback;
+
+// One toast at a time for cart actions, with an optional button (Undo, Retry).
+const CART_TOAST = 'cart-action';
+function cartToast(kind, message, action) {
+    const render = (t) => (
+        <span className="flex items-center gap-3">
+            <span>{message}</span>
+            {action && (
+                <button type="button" onClick={() => { toast.dismiss(t.id); action.run(); }}
+                    className="shrink-0 font-bold text-[#1B5E3B] underline-offset-2 hover:underline">
+                    {action.label}
+                </button>
+            )}
+        </span>
+    );
+    const opts = { id: CART_TOAST, duration: kind === 'error' ? 6000 : 4500 };
+    return kind === 'error' ? toast.error(render, opts) : toast.success(render, opts);
+}
+
 export const CartProvider = ({ children }) => {
-    const [cartItems, setCartItems] = useState([]);
+    const [serverItems, setCartItems] = useState([]);
     const [loading, setLoading] = useState(true);
+    // Optimistic changes still waiting for the server: unit id -> true.
+    // The cart looks updated at once; if the server says no, they are undone.
+    const [pendingAdd, setPendingAdd] = useState({});
+    const [pendingRemove, setPendingRemove] = useState({});
+    const markPending = useCallback((setter, ids, on) => setter((cur) => {
+        const next = { ...cur };
+        for (const id of ids) { if (on) next[id] = true; else delete next[id]; }
+        return next;
+    }), []);
+    // What everyone sees: the server's cart minus removals still in flight.
+    const cartItems = useMemo(
+        () => serverItems.filter((i) => !pendingRemove[String(i.product.id)]),
+        [serverItems, pendingRemove]
+    );
 
     const { user, isAuthenticated, isInitializing } = useAuth();
     const userCode = user?.crm_party_code;
@@ -83,59 +117,88 @@ export const CartProvider = ({ children }) => {
         return data;
     }, [fetchServerCart]);
 
-    const addToCart = useCallback(async (product, { warranty = false } = {}) => {
+    // Retry buttons call the latest version of these actions through this ref.
+    const actions = useRef({});
+
+    // Put units back after a removal (Undo), optimistically.
+    const restoreUnits = useCallback(async (ids) => {
+        markPending(setPendingAdd, ids, true);
+        try {
+            await updateCart(ids, 'P');
+        } catch (err) {
+            cartToast('error', errorText(err, 'Couldn\u2019t put that back. It may have been taken.'));
+        } finally {
+            markPending(setPendingAdd, ids, false);
+        }
+    }, [markPending, updateCart]);
+
+    // Remove at once; confirm with the server; put back if it fails.
+    const releaseUnits = useCallback(async (ids, message) => {
+        markPending(setPendingRemove, ids, true);
+        cartToast('success', message, { label: 'Undo', run: () => restoreUnits(ids) });
+        try {
+            await updateCart(ids, 'R');
+        } catch (err) {
+            cartToast('error', errorText(err, 'Couldn\u2019t update your cart. Check your connection and try again.'),
+                { label: 'Retry', run: () => actions.current.release(ids, message) });
+        } finally {
+            markPending(setPendingRemove, ids, false);
+        }
+    }, [markPending, updateCart, restoreUnits]);
+
+    // Add at once (count, buttons and stock update immediately); confirm with
+    // the server; if it refuses, undo and say why, with Retry.
+    const allocateUnits = useCallback(async (units, { warranty = false } = {}) => {
+        const ids = units.map(idOf);
+        // Record the warranty choice first; it only counts once the unit is in the cart.
+        setWarranty(userCode, ids, warranty);
+        markPending(setPendingAdd, ids, true);
+        const n = ids.length;
+        cartToast('success', n === 1 ? 'Added to cart' : `Added ${n} units to cart`,
+            { label: 'Undo', run: () => releaseUnits(ids, n === 1 ? 'Removed from cart' : `Removed ${n} units`) });
+        try {
+            return await updateCart(ids, 'P', units);
+        } catch (err) {
+            cartToast('error', errorText(err, n === 1 ? 'Couldn\u2019t add to cart.' : 'Couldn\u2019t add those units.'),
+                { label: 'Retry', run: () => actions.current.allocate(units, { warranty }) });
+            return { success: false };
+        } finally {
+            markPending(setPendingAdd, ids, false);
+        }
+    }, [markPending, updateCart, userCode, releaseUnits]);
+
+    useEffect(() => {
+        actions.current = { release: releaseUnits, allocate: allocateUnits };
+    }, [releaseUnits, allocateUnits]);
+
+    const addToCart = useCallback(async (product, options = {}) => {
         if (!isAuthenticated) {
             toast.error("Please log in to add items to your cart.");
             return;
         }
         const id = idOf(product);
-        if (cartItems.some(item => String(item.product.id) === id)) {
+        if (cartItems.some(item => String(item.product.id) === id) || pendingAdd[id]) {
             toast.error("This specific unit is already in your cart.");
             return;
         }
-        // Record the warranty choice first; it only counts once the unit is in the cart.
-        setWarranty(userCode, [id], warranty);
-        return toast.promise(updateCart([id], 'P', [product]), {
-            loading: 'Allocating unit...',
-            success: (data) => data?.message || 'Added to order!',
-            error: (err) => err.response?.data?.message || err.message || 'Failed to allocate unit.',
-        }).catch(() => {}); // error already shown by the toast
-    }, [cartItems, isAuthenticated, updateCart, userCode]);
+        return allocateUnits([product], options);
+    }, [cartItems, pendingAdd, isAuthenticated, allocateUnits]);
 
-    const addMultipleToCart = useCallback(async (productsArray, { warranty = false } = {}) => {
+    const addMultipleToCart = useCallback(async (productsArray, options = {}) => {
         if (!isAuthenticated) return toast.error("Please log in.");
-        const ids = productsArray.map(idOf);
-        setWarranty(userCode, ids, warranty);
-        const toastId = toast.loading(`Allocating ${ids.length} units...`);
-        try {
-            const result = await updateCart(ids, 'P', productsArray);
-            toast.success(`Added ${ids.length} units to order`, { id: toastId });
-            return result;
-        } catch (error) {
-            toast.error(error.response?.data?.message || "Failed to allocate some units", { id: toastId });
-        }
-    }, [isAuthenticated, updateCart, userCode]);
+        return allocateUnits(productsArray, options);
+    }, [isAuthenticated, allocateUnits]);
 
     const removeMultipleFromCart = useCallback(async (productIdsArray) => {
         if (!isAuthenticated) return;
         const ids = productIdsArray.map(idOf);
-        const toastId = toast.loading(`Releasing ${ids.length} units...`);
-        try {
-            await updateCart(ids, 'R');
-            toast.success(`Released ${ids.length} units`, { id: toastId });
-        } catch (error) {
-            toast.error("Failed to release some units", { id: toastId });
-        }
-    }, [isAuthenticated, updateCart]);
+        return releaseUnits(ids, ids.length === 1 ? 'Removed from cart' : `Released ${ids.length} units`);
+    }, [isAuthenticated, releaseUnits]);
 
     const removeFromCart = useCallback(async (productId) => {
         if (!isAuthenticated) return;
-        return toast.promise(updateCart([idOf(productId)], 'R'), {
-            loading: 'Removing item...',
-            success: 'Item removed successfully.',
-            error: 'Failed to remove item.',
-        }).catch(() => {}); // error already shown by the toast
-    }, [isAuthenticated, updateCart]);
+        return releaseUnits([idOf(productId)], 'Removed from cart');
+    }, [isAuthenticated, releaseUnits]);
 
     const decrementCartQuantity = useCallback(async (product) => {
         const existing = cartItems.find(item => String(item.product.id) === idOf(product));
@@ -154,10 +217,18 @@ export const CartProvider = ({ children }) => {
         if (userCode) fetchServerCart();
     }, [userCode, fetchServerCart]);
 
+    // Units in the cart, counting additions still on their way to the server.
+    const cartIds = useMemo(() => new Set([
+        ...cartItems.map((i) => String(i.product.id)),
+        ...Object.keys(pendingAdd),
+    ]), [cartItems, pendingAdd]);
+    const pendingAddCount = Object.keys(pendingAdd).filter((id) => !serverItems.some((i) => String(i.product.id) === id)).length;
+
     const value = useMemo(() => ({
         cartItems,
+        cartIds,
         guestItems,
-        cartCount: isAuthenticated ? totals.units : guestItems.length,
+        cartCount: isAuthenticated ? totals.units + pendingAddCount : guestItems.length,
         cartSubtotal: totals.subtotal,
         cartTotals: totals,
         warrantyIds,
@@ -170,7 +241,7 @@ export const CartProvider = ({ children }) => {
         addMultipleToCart,
         removeMultipleFromCart,
         clearCart,
-    }), [guestItems, isAuthenticated, cartItems, totals, warrantyIds, toggleWarranty, loading, fetchServerCart, addToCart, removeFromCart, decrementCartQuantity, addMultipleToCart, removeMultipleFromCart, clearCart]);
+    }), [guestItems, isAuthenticated, cartItems, cartIds, pendingAddCount, totals, warrantyIds, toggleWarranty, loading, fetchServerCart, addToCart, removeFromCart, decrementCartQuantity, addMultipleToCart, removeMultipleFromCart, clearCart]);
 
     return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 };

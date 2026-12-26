@@ -140,7 +140,7 @@ export default function RootLayout({ children }) {
               <main id="main-content">{children}</main>
               <Footer />
               <BottomNav />
-              <Toaster position="top-left" />
+              <Toaster position="bottom-center" containerClassName="gr-toaster" />
             </CartProvider>
           </AuthProvider>
         </DashboardProvider>

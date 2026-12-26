@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { clearEntrance, wantsEntrance } from '@/lib/searchTransition';
+import { clearEntrance, wantsEntrance, wasEntrancePlayed } from '@/lib/searchTransition';
 
 const OPEN_MS = 560;
 const CLOSE_MS = 460;
@@ -10,7 +10,7 @@ const CLOSE_MS = 460;
 // Keyframes live with the component so they can't be dropped by the CSS pipeline.
 // The page is revealed from the top down over one screen height while a thin
 // line (the header's bottom edge) slides down ahead of it.
-const KEYFRAMES = `
+export const ENTRANCE_KEYFRAMES = `
 @keyframes grDropIn{from{clip-path:inset(0 0 100% 0)}to{clip-path:inset(0 0 calc(100% - 100vh) 0)}}
 @keyframes grLiftOut{from{clip-path:inset(0 0 calc(100% - 100vh) 0)}to{clip-path:inset(0 0 100% 0)}}
 @keyframes grEdgeDown{0%{transform:translateY(0);opacity:1}85%{opacity:1}100%{transform:translateY(100vh);opacity:0}}
@@ -37,7 +37,8 @@ export function SearchEntrance({ children }) {
     const router = useRouter();
     // Decided once, on the first render after the client-side page change.
     const [fromSearch] = useState(() => typeof window !== 'undefined' && wantsEntrance());
-    const [phase, setPhase] = useState(() => (fromSearch && !reducedMotion() ? 'opening' : 'idle'));
+    // Skipped if the loading skeleton already dropped in (the page then just swaps in).
+    const [phase, setPhase] = useState(() => (fromSearch && !reducedMotion() && !wasEntrancePlayed() ? 'opening' : 'idle'));
 
     useEffect(() => {
         if (!fromSearch) return undefined;
@@ -61,7 +62,7 @@ export function SearchEntrance({ children }) {
     return (
         <Ctx.Provider value={{ fromSearch, close }}>
             <div className="relative">
-                {(opening || closing) && <style>{KEYFRAMES}</style>}
+                {(opening || closing) && <style>{ENTRANCE_KEYFRAMES}</style>}
                 <div className={opening ? 'gr-drop-in' : closing ? 'gr-lift-out' : undefined}>{children}</div>
                 {(opening || closing) && (
                     <span aria-hidden="true"

@@ -189,20 +189,34 @@ export const CompactProductCard = React.memo(function CompactProductCard({ produ
   );
 });
 
-function CompactProductCardSkeleton() {
+// Loading placeholders in the same boxes as the cards (shimmer, not pulse).
+export function CompactProductCardSkeleton() {
   return (
-    <div className="relative h-[196px] animate-pulse" aria-hidden="true">
-      <div className="absolute inset-x-[10%] top-0 h-[72px] rounded-xl bg-gray-100" />
+    <div className="relative h-[196px]" aria-hidden="true">
       <div className="absolute inset-x-0 bottom-[2px] top-[46px] rounded-[14px] border border-gray-100 bg-white" />
+      <span className="gr-sk absolute inset-x-[16%] top-1 h-[66px] rounded-xl" />
+      <div className="absolute inset-x-[9px] bottom-[11px] flex flex-col gap-1.5">
+        <span className="gr-sk block h-2 w-1/2" />
+        <span className="gr-sk block h-[11px] w-[95%]" />
+        <span className="gr-sk block h-[11px] w-[70%]" />
+        <span className="gr-sk mt-0.5 block h-3.5 w-[55%]" />
+      </div>
     </div>
   );
 }
 
 export function PopoutProductCardSkeleton() {
   return (
-    <div className="relative h-[390px] animate-pulse" aria-hidden="true">
-      <div className="absolute inset-x-[9%] top-0 h-[176px] rounded-2xl bg-gray-100" />
+    <div className="relative h-[390px]" aria-hidden="true">
       <div className="absolute inset-x-0 bottom-[14px] top-[112px] rounded-[22px] border border-gray-100 bg-white" />
+      <span className="gr-sk absolute inset-x-[20%] top-6 h-[150px] rounded-2xl" />
+      <div className="absolute inset-x-[22px] bottom-[34px] flex flex-col gap-2.5">
+        <span className="gr-sk block h-[11px] w-28" />
+        <span className="gr-sk block h-[18px] w-[90%]" />
+        <span className="gr-sk block h-[18px] w-[60%]" />
+        <span className="gr-sk block h-3 w-20" />
+        <span className="gr-sk mt-1 block h-[26px] w-[120px]" />
+      </div>
     </div>
   );
 }

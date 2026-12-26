@@ -18,13 +18,14 @@ const COLS = 'grid grid-cols-[44px_1.4fr_1.6fr_1fr_130px] items-center gap-3 px-
 export default function SerializedTable({ matchingUnits, withWarranty = false, grade, initialRows = 6 }) {
     const router = useRouter();
     const { isAuthenticated } = useAuth();
-    const { addMultipleToCart, cartItems } = useCart();
+    const { addMultipleToCart, cartIds: cartUnitIds } = useCart();
     const [selected, setSelected] = useState([]);
     const [sort, setSort] = useState('price');
     const [showAll, setShowAll] = useState(false);
     const [adding, setAdding] = useState(false);
 
-    const cartIds = useMemo(() => new Set((cartItems || []).map(i => String(i.product.id))), [cartItems]);
+    // Includes units still being added, so they disappear from the table at once.
+    const cartIds = cartUnitIds;
     const units = useMemo(() => {
         const list = matchingUnits.filter(u => !cartIds.has(String(u.id)));
         return [...list].sort(sort === 'serial'

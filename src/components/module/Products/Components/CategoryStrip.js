@@ -74,3 +74,19 @@ export const CategoryStrip = memo(function CategoryStrip({ categories = [], acti
         </nav>
     );
 });
+
+/** Placeholder with the strip's exact size, shown while categories load (keeps the page from jumping). */
+export function CategoryStripSkeleton({ count = 7 }) {
+    return (
+        <nav aria-hidden="true" className="mb-3 rounded-[14px] overflow-hidden">
+            <div className="no-scrollbar flex gap-1 overflow-hidden px-4 pt-1.5 justify-start lg:justify-evenly">
+                {Array.from({ length: count }, (_, i) => (
+                    <span key={i} className="flex-shrink-0 w-[88px] flex flex-col items-center gap-1 px-1 pt-1.5 pb-2 border-b-2 border-transparent">
+                        <span className="gr-sk block w-[46px] h-[46px] rounded-xl" />
+                        <span className="h-[17px] flex items-center"><span className="gr-sk block h-3 w-14" /></span>
+                    </span>
+                ))}
+            </div>
+        </nav>
+    );
+}

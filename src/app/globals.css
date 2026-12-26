@@ -153,3 +153,41 @@ input[type="search"]::-webkit-search-decoration {
 @media (prefers-reduced-motion: reduce) {
   [class*="animate-[careers"] { animation: none !important; }
 }
+
+/* ---- Loading, feedback and page transitions ---- */
+
+/* Skeleton blocks: a soft shimmer in the exact shape of what is loading. */
+@keyframes grShimmer { from { background-position: -480px 0; } to { background-position: 480px 0; } }
+.gr-sk {
+  background: #EEF0F2 linear-gradient(90deg, #EEF0F2 0, #F7F8F9 40%, #EEF0F2 80%) no-repeat;
+  background-size: 480px 100%;
+  animation: grShimmer 1.3s linear infinite;
+  border-radius: 8px;
+}
+
+/* Cart count pops when it changes. */
+@keyframes grBump { 0% { transform: scale(1); } 40% { transform: scale(1.35); } 100% { transform: scale(1); } }
+
+/* Page change: the new page eases in. Phones slide sideways (back slides the
+   other way); larger screens rise slightly. No end state is kept, so nothing
+   stays transformed (sticky and fixed parts behave normally afterwards). */
+@keyframes grPageIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes grPageBack { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+@keyframes grPageInPhone { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
+@keyframes grPageBackPhone { from { opacity: 0; transform: translateX(-28px); } to { opacity: 1; transform: none; } }
+.gr-page-in { animation: grPageIn .32s cubic-bezier(.2, .8, .2, 1) backwards; }
+.gr-page-back { animation: grPageBack .3s cubic-bezier(.2, .8, .2, 1) backwards; }
+@media (max-width: 639px) {
+  .gr-page-in { animation-name: grPageInPhone; }
+  .gr-page-back { animation-name: grPageBackPhone; }
+}
+
+/* Toasts sit above the phone bottom bar. */
+.gr-toaster { bottom: calc(92px + env(safe-area-inset-bottom)) !important; }
+@media (min-width: 640px) { .gr-toaster { bottom: 24px !important; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .gr-sk { animation: none; }
+  .gr-page-in, .gr-page-back { animation: none; }
+  [class*="animate-[grBump"] { animation: none !important; }
+}
