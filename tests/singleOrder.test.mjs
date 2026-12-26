@@ -7,7 +7,7 @@ const mocks = new Map([
     ['server-only', 'export {}'],
     ['./searchAnalytics', 'export const scheduleConversion = async () => {}'],
     ['./php', 'export const isTrue = () => true, phpPost = (...args) => globalThis.orderTestPhp(...args)'],
-    ['@/lib/site', 'export const imageUrl = () => null'],
+    ['@/lib/site', 'export const imageUrl = () => null; export const photoUrl = () => null'],
     ['@/lib/server/debug', 'export const dlog = () => {}'],
     ['./inventory', 'export const getCartCategoryResolver = async () => () => "Laptop"'],
     ['./kyc', 'export const fetchKycState = async () => ({state:"uploaded"})'],

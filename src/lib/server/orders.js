@@ -3,7 +3,7 @@ import { buyerType, matchesCustomerCart } from './buyer.mjs';
 import { scheduleConversion } from './searchAnalytics';
 import { createHash } from 'node:crypto';
 import { phpPost, isTrue } from './php';
-import { imageUrl } from '@/lib/site';
+import { photoUrl } from '@/lib/site';
 import { computeOrderTotals, MIN_ORDER_UNITS } from '@/lib/pricing';
 import { dlog } from '@/lib/server/debug';
 import { warrantyDays, isWarrantyEligible, EXT_WARRANTY_MONTHS, EXT_WARRANTY_RATE } from '@/lib/warranty';
@@ -36,7 +36,7 @@ export async function getServerCart(crmPartyCode, { logOrder } = {}) {
             // Never fall back to purchase_price: this object is sent to the browser.
             price: Number(item.price) || 0,
             stock: item.stock_qty ? Number(item.stock_qty) : 1,
-            image: imageUrl(item.productImgUrl),
+            image: photoUrl(item.productImgUrl),
             condition: item.item_category,
             model_code: item.model_code,
             hsn_code: item.hsn_code || '',

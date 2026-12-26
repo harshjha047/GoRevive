@@ -1,8 +1,22 @@
 "use client";
 
 import { useState, useEffect, useRef } from 'react';
+import { AnimatePresence, LazyMotion, MotionConfig, domMax, m } from 'motion/react';
 import { ProductSkeleton } from './ProductSkeleton';
 import { ListingCard, ListingRow } from './ListingCard';
+
+// While filtering or typing a search: products that stop matching fade and
+// shrink away, the ones that stay glide to their new place, and new matches
+// rise in one after another. Only position and opacity animate, so it stays
+// smooth on cheap phones; "reduce motion" turns it off (MotionConfig below).
+const EASE = [0.2, 0.7, 0.2, 1];
+const itemMotion = (i) => ({
+    layout: true,
+    initial: { opacity: 0, y: 14, scale: 0.97 },
+    animate: { opacity: 1, y: 0, scale: 1 },
+    exit: { opacity: 0, scale: 0.95, transition: { duration: 0.15, ease: 'easeIn' } },
+    transition: { duration: 0.32, ease: EASE, delay: Math.min(i % ITEMS_PER_PAGE, 8) * 0.03, layout: { duration: 0.3, ease: EASE } },
+});
 
 const ITEMS_PER_PAGE = 12;
 const GRID = 'grid grid-cols-2 max-[359px]:grid-cols-1 lg:grid-cols-[repeat(auto-fill,minmax(232px,1fr))] gap-2.5 lg:gap-4';
@@ -57,19 +71,32 @@ export const ProductGrid = ({ products, loading, clearAllFilters, view = 'grid' 
 
     const visibleProducts = products.slice(0, visibleCount);
     const hasMore = visibleCount < products.length;
-    // List view is desktop-only; phones always get the 2-up grid.
+    // List view (the default) is desktop-only; phones always get the 2-up grid.
     const isList = view === 'list';
 
     return (
+        <LazyMotion features={domMax} strict>
+        <MotionConfig reducedMotion="user">
         <div className="flex flex-col gap-3.5">
             <div className={isList ? 'hidden lg:flex flex-col bg-white border border-[#E3EBE6] rounded-[14px] overflow-hidden' : 'hidden'}>
-                {isList && visibleProducts.map((p, i) => <ListingRow key={p.id} product={p} priority={i < 2} />)}
+                {/* initial={false}: no animation on first load, so the page paints at once. */}
+                <AnimatePresence mode="popLayout" initial={false}>
+                    {isList && visibleProducts.map((p, i) => (
+                        <m.div key={p.id} {...itemMotion(i)} className="border-b border-[#EEF2EF] last:border-b-0 bg-white">
+                            <ListingRow product={p} priority={i < 2} />
+                        </m.div>
+                    ))}
+                </AnimatePresence>
             </div>
             <div className={isList ? `${GRID} lg:hidden` : GRID}>
-                {visibleProducts.map((p, i) => (
-                    // The first row is above the fold: load those images eagerly for a faster LCP.
-                    <ListingCard key={p.id} product={p} priority={i < 4} />
-                ))}
+                <AnimatePresence mode="popLayout" initial={false}>
+                    {visibleProducts.map((p, i) => (
+                        // The first row is above the fold: load those images eagerly for a faster LCP.
+                        <m.div key={p.id} {...itemMotion(i)} className="flex">
+                            <ListingCard product={p} priority={i < 4} />
+                        </m.div>
+                    ))}
+                </AnimatePresence>
             </div>
 
             {hasMore ? (
@@ -83,5 +110,7 @@ export const ProductGrid = ({ products, loading, clearAllFilters, view = 'grid' 
                 </div>
             )}
         </div>
+        </MotionConfig>
+        </LazyMotion>
     );
 };

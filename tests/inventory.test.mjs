@@ -9,7 +9,7 @@ const stubs = new Map([
     ['server-only', 'export {}'],
     ['./php', 'export const phpPost = async () => ({ data: globalThis.inventoryFixture }), isTrue = () => true'],
     ['./cache', 'export const cached = (key, ttl, loader) => loader()'],
-    ['@/lib/site', 'export const imageUrl = value => value || null'],
+    ['@/lib/site', 'export const imageUrl = value => value || null; export const photoUrl = value => value || null'],
 ]);
 const hooks = registerHooks({
     resolve(name, context, next) {

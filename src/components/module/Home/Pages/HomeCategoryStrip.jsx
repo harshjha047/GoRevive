@@ -3,6 +3,7 @@
 import { useCallback, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { useDashboard } from "@/components/utils/Context/DashboardContext";
+import { isRealPhoto } from "@/lib/site";
 import { CategoryStrip } from "@/components/module/Products/Components/CategoryStrip";
 
 // No tile is "selected" on the homepage. CategoryStrip marks "All" as active
@@ -23,7 +24,7 @@ export default function HomeCategoryStrip() {
     () =>
       uniqueCategories.map((name) => ({
         name,
-        image: productData.find((p) => p.category === name && p.image)?.image || null,
+        image: productData.find((p) => p.category === name && isRealPhoto(p.image))?.image || null,
       })),
     [uniqueCategories, productData]
   );

@@ -42,7 +42,7 @@ export const ListingCard = React.memo(function ListingCard({ product, priority =
     const d = derive(product);
 
     return (
-        <article className="group flex flex-col bg-white border border-[#E3EBE6] rounded-[14px] overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:border-[#C9DED1] hover:shadow-[0_16px_40px_-18px_rgba(27,94,59,.35)]">
+        <article className="group flex w-full flex-col bg-white border border-[#E3EBE6] rounded-[14px] overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:border-[#C9DED1] hover:shadow-[0_16px_40px_-18px_rgba(27,94,59,.35)]">
             <Link href={href} aria-label={product.model} className="relative block aspect-square bg-[#FAFAF9] border-b border-[#EEF2EF]">
                 <span className="absolute inset-4">
                     <SmartImage src={product.image} alt={`Pre-Owned ${withBrand(product.brand, product.model)}`} fill sizes="(min-width: 1024px) 260px, 50vw" priority={priority} className="object-contain mix-blend-multiply transition-transform duration-500 group-hover:scale-[1.03]" />
@@ -87,7 +87,7 @@ export const ListingRow = React.memo(function ListingRow({ product, priority = f
     const bullets = [product.processor, product.graphicsLabel, product.baseSpecs?.ram && `RAM: ${product.baseSpecs.ram}`, product.baseSpecs?.storage && `Storage: ${product.baseSpecs.storage}`, product.category && `Category: ${product.category}`].filter(Boolean);
 
     return (
-        <article className="group grid grid-cols-[180px_minmax(0,1fr)_230px] gap-5 px-5 py-[18px] border-b border-[#EEF2EF] last:border-b-0 hover:bg-[#FBFDFB]">
+        <article className="group grid grid-cols-[180px_minmax(0,1fr)_230px] gap-5 px-5 py-[18px] hover:bg-[#FBFDFB]">
             <Link href={href} aria-label={product.model} className="relative block aspect-square rounded-[10px] bg-[#FAFAF9]">
                 <span className="absolute inset-3">
                     <SmartImage src={product.image} alt={`Pre-Owned ${withBrand(product.brand, product.model)}`} fill sizes="180px" priority={priority} className="object-contain mix-blend-multiply" />

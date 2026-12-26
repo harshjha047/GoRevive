@@ -6,6 +6,7 @@ import { ChevronDown, MapPin, Menu, X } from 'lucide-react';
 import { AuthNav } from './AuthNav';
 import { CartNav } from './CartNav';
 import { NavLinks } from './NavLinks';
+import { ScrolledCategories } from './ScrolledCategories';
 import { SearchBar } from '../UI/SearchBar';
 import SmartImage from '../UI/SmartImage';
 import { useAuth } from '../Context/AuthContext';
@@ -142,6 +143,7 @@ export function Header() {
                     </button> */}
                 </div>
             </div>
+            <ScrolledCategories />
             {open && (
                 <div className="absolute right-3 sm:right-8 top-full mt-1 rounded-2xl bg-white shadow-xl border border-gray-100 p-4 w-[min(94vw,340px)] max-h-[70dvh] overflow-auto"
                     id="site-nav" onBlur={e => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget) && e.relatedTarget !== toggle.current) close(); }}>

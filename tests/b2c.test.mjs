@@ -11,7 +11,7 @@ const mocks = new Map([
     ['@/lib/server/rateLimit', 'export const rateLimit = () => ({ok:true}), clientIp = async () => "test"'],
     ['./searchAnalytics', 'export const scheduleConversion = async () => {}'],
     ['./php', 'export const isTrue = () => true, phpPost = (...args) => globalThis.orderTestPhp(...args)'],
-    ['@/lib/site', 'export const imageUrl = () => null'],
+    ['@/lib/site', 'export const imageUrl = () => null; export const photoUrl = () => null'],
     ['@/lib/server/debug', 'export const dlog = () => {}'],
     ['./inventory', 'export const getCartCategoryResolver = async () => () => "Laptop", getUnitsByIds = async (ids, tier) => { globalThis.usedTier = tier; return globalThis.stock; }'],
     ['./kyc', 'export const fetchKycState = async () => globalThis.kyc'],

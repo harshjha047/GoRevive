@@ -9,6 +9,20 @@ export const imageUrl = (path) => {
     return `${IMAGE_HOST}/${String(path).replace(/^\/+/, '')}`;
 };
 
+// The stock system uses the company logo (model_doc/logo.png) as the photo of
+// products that have none. Treat it as "no photo" so cards show the device
+// placeholder and the homepage picks skip those products.
+const NO_PHOTO = /(^|\/)model_doc\/logo\.png(?:[?#]|$)/i;
+
+/** True when the URL is a real product photo (not empty, not the logo stand-in). */
+export const isRealPhoto = (url) => Boolean(url) && !NO_PHOTO.test(String(url));
+
+/** Like imageUrl, but returns null for the "no photo" logo stand-in. */
+export const photoUrl = (path) => {
+    const url = imageUrl(path);
+    return isRealPhoto(url) ? url : null;
+};
+
 export const CONTACT = {
     phone: '+91-11-4275-8155',
     email: 'support@gorevive.in',
