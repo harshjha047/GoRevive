@@ -1,4 +1,5 @@
 import 'server-only';
+import { buyerType, resolveGroup } from './buyer.mjs';
 import { SignJWT, jwtVerify, EncryptJWT, jwtDecrypt } from 'jose';
 import { createHash } from 'node:crypto';
 import { cookies } from 'next/headers';
@@ -36,7 +37,7 @@ export const pickSessionUser = (u = {}) => ({
     state: u.state ?? '',
     pincode: u.pincode ?? '',
     // Customer group from the PHP login record: decides Retailer vs Customer pricing.
-    customer_group: String(u.customer_group_id ?? u.customer_group ?? u.user_type ?? u.cust_type ?? ''),
+    customer_group: resolveGroup(u),
 });
 
 export async function signToken(payload, expiresIn) {
@@ -91,11 +92,7 @@ export async function getSessionUser() {
 }
 
 // Groups that are charged Ret_Price. Everyone else (guests included) is charged Cust_Price.
-const RETAILER_GROUPS = (process.env.RETAILER_GROUPS || 'Retailer')
-    .split(',').map((g) => g.trim().toLowerCase()).filter(Boolean);
-
-export const isRetailer = (user) =>
-    Boolean(user) && RETAILER_GROUPS.includes(String(user.customer_group || '').trim().toLowerCase());
+export const isRetailer = user => buyerType(user) === 'business';
 
 /** 'retailer' or 'customer' for the current request. */
 export async function getPriceTier() {

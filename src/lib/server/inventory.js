@@ -188,6 +188,9 @@ async function inventory(tier) {
         const id = serialOf(item);
         if (!id) continue;
         const unit = toUnit(item, tier);
+        // Keep the same physical unit across pricing tiers. Changes to its
+        // hardware, seller or grade invalidate the guest selection.
+        unit.guestRef = digest(['guest-v1', unit.seller_cod, id, key, unit.model_code, unit.condition, unit.specs]);
         unit.configuration = digest([key, unit.model_code, unit.condition, unit.price, unit.specs]);
         const signature = JSON.stringify([key, unit, item.seller_cod, item.purchase_price]);
         if (seen.has(id)) {
@@ -273,6 +276,17 @@ export async function getUnitsByIds(ids, tier = 'customer') {
     const found = new Map();
     for (const id of ids.map(String)) {
         if (units.has(id)) found.set(id, units.get(id));
+    }
+    return found;
+}
+
+
+export async function resolveGuestUnits(refs, tier) {
+    const wanted = new Set(refs);
+    const { units } = await inventory(tier);
+    const found = new Map();
+    for (const { unit } of units.values()) {
+        if (wanted.has(unit.guestRef)) found.set(unit.guestRef, unit);
     }
     return found;
 }

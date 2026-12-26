@@ -11,7 +11,7 @@ export const dynamic = 'force-dynamic';
 const describe = (p) => {
     const specs = [p.baseSpecs?.ram, p.baseSpecs?.storage].filter(Boolean).join(' / ');
     const grades = p.availableConditions?.length ? ` Grades ${p.availableConditions.join(', ')}.` : '';
-    return `Buy certified pre-owned ${withBrand(p.brand, p.model)}${specs ? ` (${specs})` : ''} in bulk from GoRevive. Quality-checked, graded and warranty-backed IT hardware at B2B prices.${grades}`
+    return `Buy certified pre-owned ${withBrand(p.brand, p.model)}${specs ? ` (${specs})` : ''} from GoRevive. Quality-checked IT hardware for individuals and businesses.${grades}`
         .replace(/\s+/g, ' ')
         .trim();
 };

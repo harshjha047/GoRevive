@@ -1,6 +1,7 @@
 import React from 'react';
 
-function SidebarSummary({ 
+function SidebarSummary({
+    individual,
     totals, 
     totalRequestAmount, 
     walletBalance,
@@ -17,8 +18,8 @@ function SidebarSummary({
 
                 <div className="space-y-4 mb-6">
                     <div className="flex justify-between text-sm">
-                        <span className="text-gray-500 font-medium">Total Assets</span>
-                        <span className="font-bold text-[#0B2136]">{totals.units} Units</span>
+                        <span className="text-gray-500 font-medium">{individual ? 'Items' : 'Total Assets'}</span>
+                        <span className="font-bold text-[#0B2136]">{totals.units} {totals.units === 1 ? 'unit' : 'units'}</span>
                     </div>
                     <div className="flex justify-between text-sm">
                         <span className="text-gray-500 font-medium">Subtotal</span>
@@ -38,7 +39,7 @@ function SidebarSummary({
                     )}
                     <div className="flex justify-between text-sm">
                         <span className="text-gray-500 font-medium">Shipping</span>
-                        <span className="font-bold text-[#1B5E3B]">Calculated Post-Approval</span>
+                        <span className="font-bold text-[#1B5E3B]">{individual ? 'Not included' : 'Calculated Post-Approval'}</span>
                     </div>
 
                     {/* NEW: Display Wallet Deduction */}
@@ -79,8 +80,8 @@ function SidebarSummary({
                         <p className="text-xs font-bold text-[#0B2136] mt-0.5">256-Bit SSL</p>
                     </div>
                     <div className="bg-gray-50 p-3 rounded-lg text-center border border-gray-100">
-                        <p className="text-[10px] font-black uppercase text-gray-500">B2B Certified</p>
-                        <p className="text-xs font-bold text-[#0B2136] mt-0.5">GST Invoicing</p>
+                        <p className="text-[10px] font-black uppercase text-gray-500">Order details</p>
+                        <p className="text-xs font-bold text-[#0B2136] mt-0.5">Invoice</p>
                     </div>
                 </div>
             </div>

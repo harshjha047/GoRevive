@@ -16,7 +16,7 @@ const SELLER = [
     [Clock, 'Dispatch', '2–3 working days'],
     [Store, 'Sold by', 'GoRevive Pvt. Ltd.'],
     [RotateCcw, 'Returns', '7 days · DOA or grade mismatch'],
-    [ReceiptIndianRupee, 'Invoice', 'GST invoice, ITC ready'],
+    [ReceiptIndianRupee, 'Invoice', 'Invoice provided'],
 ];
 
 /**
@@ -25,7 +25,7 @@ const SELLER = [
  * Wraps into two columns when it is given a full-width row.
  */
 export default function BuyBox({
-    isAuthenticated, loginHref, price, qty, setQty, left, cartUnits = 0,
+    price, qty, setQty, left, cartUnits = 0,
     warrantyOffered, withWarranty, onToggleWarranty,
     devicesTotal, warrantyTotal, isAdding, onAdd, onBuy,
 }) {
@@ -134,7 +134,6 @@ export default function BuyBox({
                                 <li key={label} className="flex items-center gap-1 whitespace-nowrap"><Check className="h-[13px] w-[13px] text-[#8AE63A]" strokeWidth={3} />{label}</li>
                             ))}
                         </ul>
-                        {isAuthenticated ? (
                             <button
                                 type="button"
                                 aria-pressed={w}
@@ -144,9 +143,6 @@ export default function BuyBox({
                                 {w ? <Check className="h-4 w-4" strokeWidth={2.75} /> : <Plus className="h-4 w-4" strokeWidth={2.75} />}
                                 {w ? 'Warranty added · tap to remove' : 'Add warranty'}
                             </button>
-                        ) : (
-                            <Link href={loginHref} className="flex h-10 items-center justify-center rounded-full bg-gradient-to-r from-[#FFC861] to-[#FFA92E] text-sm font-extrabold text-[#3A2400]">Login to add warranty</Link>
-                        )}
                     </div>
                 )}
             </div>
@@ -167,7 +163,6 @@ export default function BuyBox({
                     <p className="flex justify-between text-[11px] text-gray-500"><span>In cart: {cartUnits}</span><span>{BULK_DISCOUNT_MIN_UNITS} bulk −{BULK_DISCOUNT_RATE * 100}%</span></p>
                 </div>
 
-                {isAuthenticated ? (
                     <>
                         <button type="button" onClick={onAdd} disabled={isAdding || left === 0 || !(price > 0)} className="flex h-[46px] items-center justify-center gap-2 rounded-full bg-[#8AE63A] text-[15px] font-extrabold text-[#0A1F14] shadow-[0_10px_24px_-6px_rgba(111,207,30,0.7)] disabled:opacity-50">
                             <ShoppingCart className="h-[18px] w-[18px]" />Add {qty} to cart
@@ -176,9 +171,6 @@ export default function BuyBox({
                             <Zap className="h-[18px] w-[18px] text-[#8AE63A]" />Buy now
                         </button>
                     </>
-                ) : (
-                    <Link href={loginHref} className="flex h-[46px] items-center justify-center rounded-full bg-[#0A1F14] text-[15px] font-bold text-white">Login to buy</Link>
-                )}
 
                 <dl className="overflow-hidden rounded-[12px] border border-[#EEF0EC] bg-[#FBFBFA]">
                     {SELLER.map(([Icon, k, v], i) => (

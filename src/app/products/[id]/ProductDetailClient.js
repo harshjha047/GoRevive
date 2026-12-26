@@ -3,6 +3,7 @@
 import React, { useState, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { addGuest } from '@/lib/guestCart.mjs';
 import toast from 'react-hot-toast';
 import { ChevronRight, ArrowRight, Laptop } from 'lucide-react';
 import { useAuth } from '@/components/utils/Context/AuthContext';
@@ -35,10 +36,15 @@ const PAGE_BG = {
 // and nothing has to be fetched after the page appears.
 export default function ProductDetailClient({ product: baseProduct, initialUnits = [], initialVariant, related = [] }) {
     const router = useRouter();
-    const { isAuthenticated } = useAuth();
-    const { addToCart, addMultipleToCart, cartItems, cartCount = 0 } = useCart();
+    const { isAuthenticated, isInitializing, user } = useAuth();
+    const { guestItems, addToCart, addMultipleToCart, cartItems, cartCount = 0 } = useCart();
 
     const familyUnits = initialUnits;
+    const excluded = useMemo(() => {
+        if (isAuthenticated) return new Set(cartItems.map(i => String(i.product.id)));
+        const refs = new Set(guestItems.map(i => i.ref));
+        return new Set(initialUnits.filter(u => refs.has(u.guestRef)).map(u => String(u.id)));
+    }, [isAuthenticated, cartItems, guestItems, initialUnits]);
     const [mainImage, setMainImage] = useState(baseProduct.image);
     const [quickQty, setQuickQty] = useState(1);
     const [withWarranty, setWithWarranty] = useState(false);
@@ -51,8 +57,8 @@ export default function ProductDetailClient({ product: baseProduct, initialUnits
     };
     const availableGrades = useMemo(() => [...new Set(familyUnits.map(u => u.condition))].sort(), [familyUnits]);
     const { selected: representativeUnit, options, grades, prices, matching: matchingUnits, unavailable } = useMemo(
-        () => configurationFor(familyUnits, variant, new Set(cartItems.map(item => String(item.product.id)))),
-        [familyUnits, variant, cartItems]
+        () => configurationFor(familyUnits, variant, excluded),
+        [familyUnits, variant, excluded]
     );
     const selectedGrade = representativeUnit?.condition;
     const left = unavailable ? 0 : matchingUnits.length;
@@ -70,20 +76,25 @@ export default function ProductDetailClient({ product: baseProduct, initialUnits
     const discountPct = hasDiscount ? Math.round(((mrp - price) / mrp) * 100) : 0;
     const savings = hasDiscount ? mrp - price : 0;
 
-    const selectedPath = '/products/' + baseProduct.slug + (variant ? '?variant=' + variant : '');
-    const loginHref = '/login?next=' + encodeURIComponent(selectedPath);
-
     const handleQuickAdd = async (redirect = false) => {
-        if (!isAuthenticated) {
-            router.push(loginHref);
-            return;
-        }
+        if (isInitializing) return;
         if (left < qty || qty === 0) {
             toast.error(`Only ${left} units of this configuration are available.`, { position: 'bottom-center' });
             return;
         }
         setIsAdding(true);
         try {
+            if (!isAuthenticated) {
+                try {
+                    addGuest(unitsToAdd, warrantyOn);
+                    toast.success('Saved to cart. Stock is confirmed at checkout.');
+                    if (redirect) router.push('/cart');
+                } catch (error) {
+                    if (error instanceof DOMException) router.push('/login?next=' + encodeURIComponent(window.location.pathname + window.location.search));
+                    else toast.error(error.message);
+                }
+                return;
+            }
             const result = qty === 1
                 ? await addToCart(unitsToAdd[0], { warranty: warrantyOn })
                 : await addMultipleToCart(unitsToAdd, { warranty: warrantyOn });
@@ -180,7 +191,7 @@ export default function ProductDetailClient({ product: baseProduct, initialUnits
                                         Price excl. GST &amp; shipping
                                     </p>
                                     <p className="mt-1 text-[13px] text-[#0B2136]">
-                                        <b>{formatCurrency(price * 1.18)}</b> incl. 18% GST — claim the full <b>{formatCurrency(price * 0.18)}</b> as input tax credit
+                                        Review the final amount before payment.
                                     </p>
                                 </>
                             ) : (
@@ -217,14 +228,12 @@ export default function ProductDetailClient({ product: baseProduct, initialUnits
                         )}
 
                         <div className="border-t border-gray-100 pt-4">
-                            <OfferCards showPrices={isAuthenticated} />
+                            {isAuthenticated && !user?.individual && <OfferCards showPrices />}
                         </div>
                     </div>
 
                     <div className="min-w-0 lg:[grid-area:b] 2xl:sticky 2xl:top-24">
                         <BuyBox
-                            isAuthenticated={isAuthenticated}
-                            loginHref={loginHref}
                             price={price}
                             qty={qty}
                             setQty={setQuickQty}
@@ -235,7 +244,7 @@ export default function ProductDetailClient({ product: baseProduct, initialUnits
                             onToggleWarranty={() => setWithWarranty(v => !v)}
                             devicesTotal={devicesTotal}
                             warrantyTotal={warrantyTotal}
-                            isAdding={isAdding}
+                            isAdding={isAdding || isInitializing}
                             onAdd={() => handleQuickAdd(false)}
                             onBuy={() => handleQuickAdd(true)}
                         />
@@ -299,10 +308,10 @@ export default function ProductDetailClient({ product: baseProduct, initialUnits
                     <button
                         type="button"
                         onClick={() => handleQuickAdd(false)}
-                        disabled={isAdding || (isAuthenticated && (left === 0 || !(price > 0)))}
+                        disabled={isInitializing || isAdding || left === 0 || !(price > 0)}
                         className="h-11 rounded-full bg-[#8AE63A] px-6 text-sm font-bold text-[#0A1F14] disabled:opacity-50"
                     >
-                        {isAuthenticated ? `Add ${qty} to cart` : 'Login to buy'}
+                        Add {qty} to cart
                     </button>
                 </div>
             </div>

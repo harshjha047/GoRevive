@@ -47,7 +47,7 @@ test('one available serial reaches the PO, empty or sold-out carts do not', asyn
         return {status:'true'};
     };
     t.after(() => { delete globalThis.orderTestPhp; });
-    const submit = (warrantyIds = []) => createOrder({crm_party_code:'test',address1:'test'},
+    const submit = (warrantyIds = []) => createOrder({crm_party_code:'test',address1:'test',customer_group:'Retailer'},
         {addressId:'default-profile-address', gateway:'test', warrantyIds});
     await assert.rejects(submit(), /empty/);
     rows = [{...line,isStock:'Sold'}];
