@@ -22,6 +22,17 @@ export function wantsEntrance() {
 
 export function clearEntrance() {
     entranceAt = 0;
+    entrancePlayed = false;
+}
+
+// The drop-in may already have played on the loading skeleton; the page then
+// shouldn't play it a second time.
+let entrancePlayed = false;
+export function markEntrancePlayed() {
+    entrancePlayed = true;
+}
+export function wasEntrancePlayed() {
+    return entrancePlayed;
 }
 
 /** True once, right after openProductsFromSearch(). */

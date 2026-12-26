@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { useDashboard } from "@/components/utils/Context/DashboardContext";
-import { CompactProductCard, PopoutProductCard, ROW_PRICE_NOTE } from "../Components/PopoutProductCard";
+import { CompactProductCard, CompactProductCardSkeleton, PopoutProductCard, PopoutProductCardSkeleton, ROW_PRICE_NOTE } from "../Components/PopoutProductCard";
 import SectionHeader from "../Components/SectionHeader";
 import { feedProducts, onePerGroup, suggestedProducts } from "../Services/homePicks";
 import { BannerImage, bannerAlt, bannerHref } from "./OfferBanners";
@@ -39,7 +39,25 @@ export default function FeedSection() {
 
   const banners = bannerData || [];
 
-  if (isLoading || list.length === 0) return null;
+  if (isLoading) {
+    // Same boxes as the real feed, so nothing jumps when it arrives.
+    return (
+      <section aria-label="Loading products you may like" className="bg-white px-3 pt-5 sm:px-6 sm:pt-6 lg:px-16">
+        <div className="mx-auto max-w-[1312px]">
+          <span aria-hidden="true" className="gr-sk mb-2 block h-4 w-44 sm:h-6 sm:w-64" />
+          <div className="grid grid-cols-3 gap-2 sm:grid-cols-2 sm:gap-5 lg:grid-cols-4 lg:gap-6">
+            {Array.from({ length: 4 }, (_, i) => (
+              <div key={i} className={i === 3 ? "hidden lg:block" : undefined}>
+                <div className="sm:hidden"><CompactProductCardSkeleton /></div>
+                <div className="hidden sm:block"><PopoutProductCardSkeleton /></div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+    );
+  }
+  if (list.length === 0) return null;
 
   const cells = [];
   let bannerNo = 0;

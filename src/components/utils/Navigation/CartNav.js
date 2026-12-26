@@ -17,7 +17,8 @@ export const CartNav = () => {
         >
             <Icon type="shopping-cart" className="w-5 h-5 transition-transform duration-300 group-hover:scale-110" />
             {cartCount > 0 && (
-                <span className="absolute -top-1.5 -right-1.5 flex h-5 min-w-[20px] items-center justify-center rounded-full text-[10px] font-bold text-green-700  border-amber-200 shadow-sm transition-transform group-hover:scale-110">
+                // key: a new count re-mounts the badge, so it pops when items are added or removed.
+                <span key={cartCount} className="absolute -top-1.5 -right-1.5 flex h-5 min-w-[20px] items-center justify-center rounded-full text-[10px] font-bold text-green-700  border-amber-200 shadow-sm transition-transform group-hover:scale-110 motion-safe:animate-[grBump_.4s_cubic-bezier(.3,1.6,.5,1)]">
                     {cartCount}
                 </span>
             )}

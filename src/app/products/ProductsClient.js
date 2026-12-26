@@ -29,7 +29,7 @@ const ramsOf = (p) => (p.offers || []).map(o => o.ram);
 // All filter state lives in the URL (?category=&brand=&price=&grade=&ram=&sort=&search=),
 // so filtered views can be shared, bookmarked and linked to.
 export default function ProductsClient({ initialProducts = [], initialBanners = [] }) {
-    const { productData, hasProductSnapshot, isLoading } = useDashboard();
+    const { productData, hasProductSnapshot, isLoading, loadFailed, retry } = useDashboard();
     // Server-rendered products show immediately; live data replaces them.
     const products = hasProductSnapshot ? productData : initialProducts;
     const loading = isLoading && products.length === 0;
@@ -141,6 +141,21 @@ export default function ProductsClient({ initialProducts = [], initialBanners = 
         ].filter(s => s.options.length > 0);
     }, [matchingProducts, filters, uniqueCategories, uniqueBrands, uniqueGrades, uniqueRams]);
 
+    // Nothing matches: suggest removing one filter, with how many models each brings back.
+    const relaxSuggestions = useMemo(() => {
+        if (loading || filteredAndSortedProducts.length) return [];
+        const labelOf = (key, v) => key === 'price' ? PRICE_SLOTS.find(s => s.id === v)?.label || v : key === 'grade' ? gradeLabel(v) : v;
+        const out = [];
+        for (const key of FACETS) {
+            for (const v of filters[key]) {
+                const relaxed = { ...filters, [key]: filters[key].filter(x => x !== v), search: '' };
+                const count = results.map(p => selectOffers(p, relaxed)).filter(Boolean).length;
+                if (count > 0) out.push({ key: `${key}:${v}`, label: labelOf(key, v), count, onClick: () => handleFilterChange(key, v) });
+            }
+        }
+        return out.sort((a, b) => b.count - a.count).slice(0, 3);
+    }, [loading, filteredAndSortedProducts.length, filters, results, handleFilterChange]);
+
     const activeFilterCount = filters.category.length + filters.brand.length + filters.price.length + filters.grade.length + filters.ram.length + (filters.search ? 1 : 0);
 
     return (
@@ -220,6 +235,9 @@ export default function ProductsClient({ initialProducts = [], initialBanners = 
                             loading={loading}
                             clearAllFilters={clearAllFilters}
                             view={view}
+                            suggestions={relaxSuggestions}
+                            failed={loadFailed && products.length === 0}
+                            onRetry={retry}
                         />
                     )}
                 </div>

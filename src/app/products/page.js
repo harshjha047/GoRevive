@@ -48,7 +48,7 @@ export async function generateMetadata({ searchParams }) {
 }
 
 const GridFallback = () => (
-    <div className="grid grid-cols-2 lg:grid-cols-[repeat(auto-fill,minmax(232px,1fr))] gap-2.5 lg:gap-4">
+    <div className="grid grid-cols-2 max-[359px]:grid-cols-1 sm:grid-cols-3 lg:grid-cols-[repeat(auto-fill,minmax(232px,1fr))] gap-2.5 sm:gap-3 lg:gap-4">
         {[...Array(8)].map((_, i) => <ProductSkeleton key={i} />)}
     </div>
 );

@@ -8,6 +8,9 @@ import toast from 'react-hot-toast';
 import ActionDropdown from './components/ActionDropdown';
 import OrderSummary from './components/OrderSummary';
 import SmartImage from '@/components/utils/UI/SmartImage';
+import { Sk } from '@/components/utils/UI/Skeleton';
+import { EmptyState, ICONS } from '@/components/utils/UI/EmptyState';
+import PopularProducts from './components/PopularProducts';
 import { warrantyPrice, EXT_WARRANTY_MONTHS } from '@/lib/warranty';
 
 // Format Helper
@@ -126,12 +129,35 @@ export default function CartPage() {
         setIsFetchingUnits(false);
     };
 
-    if (loading) return <div className="min-h-screen bg-[#F8FAFC] flex justify-center py-20"><div className="w-10 h-10 border-4 border-[#1B5E3B]/20 border-t-[#1B5E3B] rounded-full animate-spin"></div></div>;
+    // Skeleton in the shape of the cart (items on the left, summary on the right) instead of a spinner.
+    if (loading) return (
+        <div role="status" aria-label="Loading your cart" className="min-h-screen bg-[#F8FAFC] pb-24 py-12">
+            <div className="container mx-auto px-4 max-w-[1200px]">
+                <Sk className="h-8 w-56 mb-8" />
+                <div className="flex flex-col lg:flex-row gap-5">
+                    <div className="flex-1 flex flex-col gap-4">
+                        {[0, 1].map((i) => (
+                            <div key={i} className="bg-white rounded-2xl border border-gray-200 p-5 flex gap-4">
+                                <Sk className="h-20 w-20 shrink-0 rounded-xl" />
+                                <div className="flex-1 flex flex-col gap-2.5"><Sk className="h-4 w-3/5" /><Sk className="h-3 w-2/5" /><Sk className="h-5 w-24 mt-2" /></div>
+                            </div>
+                        ))}
+                    </div>
+                    <div className="lg:w-[360px] bg-white rounded-2xl border border-gray-200 p-5 flex flex-col gap-3 self-start">
+                        <Sk className="h-5 w-32" /><Sk className="h-3.5 w-full" /><Sk className="h-3.5 w-full" /><Sk className="h-3.5 w-2/3" /><Sk className="h-11 w-full rounded-full mt-2" />
+                    </div>
+                </div>
+            </div>
+        </div>
+    );
 
     if (cartItems.length === 0) return (
-        <div className="min-h-screen bg-[#F8FAFC] flex flex-col items-center justify-center py-20">
-            <h1 className="text-3xl font-extrabold text-[#0B2136] mb-2">Your Cart is Empty</h1>
-            <Link href="/products" className="px-6 py-3 bg-[#0B2136] text-white font-bold rounded-xl mt-4 hover:bg-[#1B5E3B]">Browse Inventory</Link>
+        <div className="min-h-screen bg-white flex flex-col items-center px-4 pt-16 pb-24">
+            <h1 className="sr-only">Your cart</h1>
+            <EmptyState icon={ICONS.cart} title="Your cart is empty" action={{ href: '/products', label: 'Browse products' }}>
+                Certified refurbished laptops, desktops and monitors, quality-checked and ready to ship.
+            </EmptyState>
+            <PopularProducts />
         </div>
     );
 

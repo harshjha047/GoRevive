@@ -10,6 +10,9 @@ export { cleanStorage };
 
 const ASC_CODE = process.env.PHP_ASC_CODE || 'GRWHDL001';
 const INVENTORY_TTL_MS = Number(process.env.INVENTORY_CACHE_MS || 60000);
+// After the TTL, keep showing the last stock list for up to this long while a
+// fresh one loads in the background (no page waits for the stock server).
+const INVENTORY_STALE_MS = Number(process.env.INVENTORY_STALE_MS || 5 * 60000);
 
 
 const tierOf = (tier) => (tier === 'retailer' ? 'retailer' : 'customer');
@@ -59,7 +62,7 @@ export function getRawInventory() {
             throw new Error('Inventory fetch failed');
         }
         return payload.data.filter(row => row && typeof row === 'object');
-    });
+    }, INVENTORY_STALE_MS);
 }
 
 const clean = v => String(v ?? '').normalize('NFKC').trim().replace(/\s+/g, ' ');

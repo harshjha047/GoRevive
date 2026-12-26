@@ -37,14 +37,15 @@ const PAGE_BG = {
 export default function ProductDetailClient({ product: baseProduct, initialUnits = [], initialVariant, related = [] }) {
     const router = useRouter();
     const { isAuthenticated, isInitializing, user } = useAuth();
-    const { guestItems, addToCart, addMultipleToCart, cartItems, cartCount = 0 } = useCart();
+    const { guestItems, addToCart, addMultipleToCart, cartIds, cartCount = 0 } = useCart();
 
     const familyUnits = initialUnits;
     const excluded = useMemo(() => {
-        if (isAuthenticated) return new Set(cartItems.map(i => String(i.product.id)));
+        // Includes units still being added, so stock left updates instantly.
+        if (isAuthenticated) return cartIds;
         const refs = new Set(guestItems.map(i => i.ref));
         return new Set(initialUnits.filter(u => refs.has(u.guestRef)).map(u => String(u.id)));
-    }, [isAuthenticated, cartItems, guestItems, initialUnits]);
+    }, [isAuthenticated, cartIds, guestItems, initialUnits]);
     const [mainImage, setMainImage] = useState(baseProduct.image);
     const [quickQty, setQuickQty] = useState(1);
     const [withWarranty, setWithWarranty] = useState(false);
@@ -95,12 +96,17 @@ export default function ProductDetailClient({ product: baseProduct, initialUnits
                 }
                 return;
             }
-            const result = qty === 1
-                ? await addToCart(unitsToAdd[0], { warranty: warrantyOn })
-                : await addMultipleToCart(unitsToAdd, { warranty: warrantyOn });
-            if (!result?.success) return;
+            // Optimistic: the cart updates at once and the server confirms in the
+            // background (a failure is undone and explained with Retry). Only
+            // "buy now" waits, so the cart page opens with the units in it.
+            const adding = qty === 1
+                ? addToCart(unitsToAdd[0], { warranty: warrantyOn })
+                : addMultipleToCart(unitsToAdd, { warranty: warrantyOn });
             setQuickQty(1);
-            if (redirect) router.push('/cart');
+            if (redirect) {
+                const result = await adding;
+                if (result?.success) router.push('/cart');
+            }
         } finally {
             setIsAdding(false);
         }

@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { AnimatePresence, LazyMotion, MotionConfig, domMax, m } from 'motion/react';
-import { ProductSkeleton } from './ProductSkeleton';
+import { ProductRowSkeleton, ProductSkeleton } from './ProductSkeleton';
 import { ListingCard, ListingRow } from './ListingCard';
 
 // While filtering or typing a search: products that stop matching fade and
@@ -19,9 +19,10 @@ const itemMotion = (i) => ({
 });
 
 const ITEMS_PER_PAGE = 12;
-const GRID = 'grid grid-cols-2 max-[359px]:grid-cols-1 lg:grid-cols-[repeat(auto-fill,minmax(232px,1fr))] gap-2.5 lg:gap-4';
+// Phones 2 across, tablets 3, desktop as many 232px+ columns as fit.
+const GRID = 'grid grid-cols-2 max-[359px]:grid-cols-1 sm:grid-cols-3 lg:grid-cols-[repeat(auto-fill,minmax(232px,1fr))] gap-2.5 sm:gap-3 lg:gap-4';
 
-export const ProductGrid = ({ products, loading, clearAllFilters, view = 'grid' }) => {
+export const ProductGrid = ({ products, loading, clearAllFilters, view = 'grid', suggestions = [], failed = false, onRetry }) => {
     const [visibleCount, setVisibleCount] = useState(ITEMS_PER_PAGE);
     const [shownFor, setShownFor] = useState(products);
     const observerTarget = useRef(null);
@@ -49,9 +50,30 @@ export const ProductGrid = ({ products, loading, clearAllFilters, view = 'grid' 
     }, [visibleCount, products.length]);
 
     if (loading) {
+        const isListView = view === 'list';
         return (
-            <div className={GRID}>
-                {[...Array(8)].map((_, index) => <ProductSkeleton key={index} />)}
+            <div role="status" aria-label="Loading products" className="flex flex-col">
+                {isListView && (
+                    <div className="hidden lg:flex flex-col bg-white border border-[#E3EBE6] rounded-[14px] overflow-hidden">
+                        {[...Array(4)].map((_, i) => <ProductRowSkeleton key={i} />)}
+                    </div>
+                )}
+                <div className={isListView ? `${GRID} lg:hidden` : GRID}>
+                    {[...Array(8)].map((_, index) => <ProductSkeleton key={index} />)}
+                </div>
+            </div>
+        );
+    }
+
+    if (products.length === 0 && failed) {
+        return (
+            <div role="alert" className="flex flex-col items-center text-center py-16 px-5 bg-white border border-dashed border-[#F3D5CC] rounded-2xl">
+                <span className="w-14 h-14 rounded-[14px] bg-[#FFF4EE] flex items-center justify-center mb-3.5 text-[#9A3412]">
+                    <svg aria-hidden="true" className="w-[26px] h-[26px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><path d="M2 8.5a15 15 0 0 1 20 0M5 12a10 10 0 0 1 14 0M8.5 15.5a5 5 0 0 1 7 0" /><circle cx="12" cy="19" r="1" /><path d="M3 3l18 18" /></svg>
+                </span>
+                <h3 className="text-lg font-extrabold text-[#0A1A0E] mb-1">Couldn&apos;t load products</h3>
+                <p className="text-sm text-[#4A6355] mb-[18px]">Check your internet connection. We&apos;ll keep trying in the background.</p>
+                {onRetry && <button type="button" onClick={onRetry} className="h-10 px-5 rounded-full bg-[#0A1F14] text-white font-bold hover:bg-[#1B5E3B] transition-colors">Try again</button>}
             </div>
         );
     }
@@ -63,7 +85,18 @@ export const ProductGrid = ({ products, loading, clearAllFilters, view = 'grid' 
                     <svg aria-hidden="true" className="w-[26px] h-[26px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><path d="m13.5 8.5-5 5M8.5 8.5l5 5" /><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></svg>
                 </span>
                 <h3 className="text-lg font-extrabold text-[#0A1A0E] mb-1">No devices match these filters</h3>
-                <p className="text-sm text-[#4A6355] mb-[18px]">Try removing a filter or searching a different model.</p>
+                <p className="text-sm text-[#4A6355] mb-[18px]">{suggestions.length ? 'Remove one to see more. The number shows what you\u2019d get back.' : 'Try removing a filter or searching a different model.'}</p>
+                {suggestions.length > 0 && (
+                    <div className="w-full max-w-[360px] flex flex-col gap-2 mb-[18px]">
+                        {suggestions.map((sg) => (
+                            <button key={sg.key} type="button" onClick={sg.onClick}
+                                className="h-11 px-3.5 rounded-xl border border-[#E3EBE6] bg-white flex items-center justify-between text-[14px] text-[#0A1A0E] hover:border-[#1B5E3B]">
+                                <span className="truncate">Remove &ldquo;{sg.label}&rdquo;</span>
+                                <span className="shrink-0 font-bold text-[#1B5E3B]">+{sg.count} model{sg.count === 1 ? '' : 's'}</span>
+                            </button>
+                        ))}
+                    </div>
+                )}
                 <button onClick={clearAllFilters} className="h-10 px-5 rounded-full bg-[#0A1F14] text-white font-bold hover:bg-[#1B5E3B] transition-colors">Clear all filters</button>
             </div>
         );

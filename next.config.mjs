@@ -36,6 +36,10 @@ const nextConfig = {
   experimental: {
     // Only bundle the icons/functions actually used from these packages.
     optimizePackageImports: ['lucide-react'],
+    // Keep pages already visited in the browser's page cache for a short time,
+    // so Back/Forward and going back to /products or a product are instant
+    // (no new server round trip). Prices and stock refresh after this.
+    staleTimes: { dynamic: 30, static: 300 },
   },
 
   async headers() {

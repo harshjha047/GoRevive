@@ -7,6 +7,8 @@ import { useAuth } from '@/components/utils/Context/AuthContext';
 import api from '@/lib/apiClient';
 import toast from 'react-hot-toast';
 import { STANDARD_WARRANTY_DAYS } from '@/lib/warranty';
+import { Sk } from '@/components/utils/UI/Skeleton';
+import { EmptyState, ICONS } from '@/components/utils/UI/EmptyState';
 
 const num = (v) => Number(v) || 0;
 const formatCurrency = (amount, decimals = 0) =>
@@ -135,7 +137,23 @@ export default function OrdersPage() {
     }, [isAuthenticated, user]);
 
     if (authLoading || isLoading) {
-        return <div className="min-h-screen bg-[#F8FAFC] flex justify-center py-20"><div className="w-10 h-10 border-4 border-[#1B5E3B]/20 border-t-[#1B5E3B] rounded-full animate-spin"></div></div>;
+        // Skeleton in the shape of the order list instead of a spinner.
+        return (
+            <div role="status" aria-label="Loading your orders" className="min-h-screen bg-[#F8FAFC] pb-24 py-12">
+                <div className="container mx-auto px-4 max-w-[1000px]">
+                    <Sk className="h-8 w-52" /><Sk className="h-4 w-80 mt-3 mb-10" />
+                    <div className="space-y-6">
+                        {[0, 1].map((i) => (
+                            <div key={i} className="bg-white border border-gray-200 rounded-2xl p-6 flex flex-col gap-3">
+                                <div className="flex justify-between"><Sk className="h-5 w-40" /><Sk className="h-6 w-24 rounded-md" /></div>
+                                <Sk className="h-3.5 w-1/2" /><Sk className="h-3.5 w-1/3" />
+                                <div className="flex gap-3 pt-2"><Sk className="h-16 w-16 rounded-xl" /><Sk className="h-16 w-16 rounded-xl" /></div>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            </div>
+        );
     }
 
     return (
@@ -155,15 +173,16 @@ export default function OrdersPage() {
 
                 {/* Orders List */}
                 {orders.length === 0 ? (
-                    <div className="bg-white border border-gray-200 rounded-2xl p-12 text-center shadow-sm">
-                        <div className="w-20 h-20 bg-gray-50 text-gray-400 rounded-full flex items-center justify-center mx-auto mb-4">
-                            <svg className="w-10 h-10" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5"><path strokeLinecap="round" strokeLinejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" /></svg>
-                        </div>
-                        <h2 className="text-xl font-bold text-[#0B2136] mb-2">No orders found</h2>
-                        <p className="text-gray-500 mb-6">You haven’t placed any B2B orders yet.</p>
-                        <Link href="/products" className="bg-[#0B2136] text-white font-bold px-6 py-3 rounded-lg hover:bg-[#12304d] transition-colors">
-                            Browse Inventory
-                        </Link>
+                    <div className="bg-white border border-gray-200 rounded-2xl p-10 sm:p-12 shadow-sm">
+                        <EmptyState icon={ICONS.box} title="No orders yet" action={{ href: '/products', label: 'Start shopping' }}
+                            extra={(
+                                <p className="mt-8 max-w-[420px] rounded-2xl bg-[#F7F8F6] p-4 text-left text-[13.5px] leading-relaxed text-gray-600">
+                                    <strong className="text-gray-900">Buying for a business?</strong> Bulk orders get GST invoices and dedicated support.{' '}
+                                    <Link href="/support" className="font-semibold text-[#1B5E3B] hover:underline">Talk to us</Link>
+                                </p>
+                            )}>
+                            When you buy something, you can track its delivery and download the invoice here.
+                        </EmptyState>
                     </div>
                 ) : (
                     <div className="space-y-6">
