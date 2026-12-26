@@ -17,6 +17,7 @@ export const ProductToolbar = memo(function ProductToolbar({
     clearAllFilters,
     view,
     setView,
+    onClose,
 }) {
     const [menuOpen, setMenuOpen] = useState(false);
     const sortLabel = SORT_OPTIONS.find(o => o.id === sort)?.label || 'Relevance';
@@ -98,6 +99,15 @@ export const ProductToolbar = memo(function ProductToolbar({
                     {viewBtn('grid', 'Grid view', 'M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z')}
                     {viewBtn('list', 'List view', 'M3 6h.01M3 12h.01M3 18h.01M8 6h13M8 12h13M8 18h13')}
                 </div>
+
+                {/* Only when this page was opened from the header search. */}
+                {onClose && (
+                    <button type="button" onClick={onClose}
+                        className="h-[38px] flex items-center gap-1.5 px-3.5 rounded-full bg-[#F2F4F3] text-[13.5px] font-semibold text-[#0A1A0E] hover:bg-[#E7EBE8]">
+                        <svg aria-hidden="true" className="w-[13px] h-[13px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
+                        Close
+                    </button>
+                )}
             </div>
 
             {chips.length > 0 && (

@@ -4,7 +4,7 @@ import { addOffer, cleanRam, cleanStorage, gradeOf, summarize } from '../invento
 import { phpPost, isTrue } from './php';
 import { cached } from './cache';
 import { slugify } from '@/lib/slug';
-import { imageUrl } from '@/lib/site';
+import { photoUrl } from '@/lib/site';
 
 export { cleanStorage };
 
@@ -132,8 +132,8 @@ export function toUnit(item, tier = 'customer') {
         model: clean(item.model),
         brand: item.brand,
         category: item.product_category,
-        image: imageUrl(item.Original_image1),
-        secondaryImage: imageUrl(item.Original_image2),
+        image: photoUrl(item.Original_image1),
+        secondaryImage: photoUrl(item.Original_image2),
         condition: gradeOf(item.Stock_Type),
         price,
         mrp,

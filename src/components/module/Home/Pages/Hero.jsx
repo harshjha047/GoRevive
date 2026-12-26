@@ -4,6 +4,7 @@ import OfferBanners from './OfferBanners'
 import SuggestedSection from './SuggestedSection'
 import CategoriesSection from './CategoriesSection'
 import BrandsSection from './BrandsSection'
+import FeedSection from './FeedSection'
 import CertificationsStrip from './CertificationsStrip'
 
 // Homepage below the site header. The company / ITAD / sustainability
@@ -16,6 +17,7 @@ function Hero({ initialBanners = [] }) {
       <SuggestedSection />
       <CategoriesSection />
       <BrandsSection />
+      <FeedSection />
       <CertificationsStrip />
     </>
   )

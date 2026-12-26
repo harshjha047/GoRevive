@@ -16,7 +16,7 @@ function Controls({ choose }) {
     );
 }
 
-export function CookieSettings() {
+export function CookieSettings({ className = 'text-gray-400 hover:text-white' }) {
     const state = useSearchPreference();
     const path = usePathname();
     const dialog = useRef(null);
@@ -52,7 +52,7 @@ export function CookieSettings() {
 
     return (
         <>
-            <button type="button" onClick={settings} className="text-gray-400 hover:text-white" aria-haspopup="dialog">
+            <button type="button" onClick={settings} className={className} aria-haspopup="dialog">
                 Cookie settings
             </button>
             {showBanner && (

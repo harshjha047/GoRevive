@@ -5,6 +5,7 @@ import { getPriceTier } from '@/lib/server/session';
 import { SITE_URL, pageMetadata, pluralize } from '@/lib/site';
 import JsonLd from '@/components/utils/SEO/JsonLd';
 import { ProductSkeleton } from '@/components/module/Products/Components/ProductSkeleton';
+import { SearchEntrance } from '@/components/module/Products/Components/SearchEntrance';
 import ProductsClient from './ProductsClient';
 
 
@@ -74,15 +75,18 @@ export default async function ProductsPage() {
     };
 
     return (
-        <div className="min-h-screen bg-[#FAFAF8] bg-[radial-gradient(1100px_520px_at_10%_-10%,#FFF6EC_0,transparent_60%),radial-gradient(900px_480px_at_95%_0,#F1F0FF_0,transparent_60%)]">
-            <JsonLd data={itemList} />
-            {/* Kept for SEO and screen readers; the page opens visually on categories + banners. */}
-            <h1 className="sr-only">Certified Pre-Owned IT Hardware</h1>
-            <div className="mx-auto max-w-[1440px] px-4 sm:px-5 pt-4 pb-24 lg:pb-14">
-                <Suspense fallback={<GridFallback />}>
-                    <ProductsClient initialProducts={products} initialBanners={banners} />
-                </Suspense>
+        // White, like the homepage, so opening it from the header search reads as one page.
+        <SearchEntrance>
+            <div className="min-h-screen bg-white">
+                <JsonLd data={itemList} />
+                {/* Kept for SEO and screen readers; the page opens visually on categories + banners. */}
+                <h1 className="sr-only">Certified Pre-Owned IT Hardware</h1>
+                <div className="mx-auto max-w-[1440px] px-4 sm:px-5 pt-4 pb-24 lg:pb-14">
+                    <Suspense fallback={<GridFallback />}>
+                        <ProductsClient initialProducts={products} initialBanners={banners} />
+                    </Suspense>
+                </div>
             </div>
-        </div>
+        </SearchEntrance>
     );
 }

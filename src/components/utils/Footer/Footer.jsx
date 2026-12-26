@@ -1,8 +1,11 @@
 import React from 'react';
-import { CookieSettings } from './CookieSettings';
 import Link from 'next/link';
+import { ChevronDown, Mail, MapPin, Phone } from 'lucide-react';
+import { CookieSettings } from './CookieSettings';
 import { Icon } from '../UI/Icons/Icon';
+import SmartImage from '../UI/SmartImage';
 import { getProductBundles } from '@/lib/server/inventory';
+import { imageUrl } from '@/lib/site';
 
 // Top categories by stock, linked from every page (internal links help
 // search engines find and rank the category listings).
@@ -17,85 +20,142 @@ async function topCategories(limit = 6) {
   }
 }
 
+const COMPANY = [
+  { href: '/about', label: 'About Us', aria: 'About Us: GoRevive company and team' },
+  { href: '/products', label: 'Our Products' },
+  { href: '/grading', label: 'Grading Parameters' },
+  { href: '/support', label: 'Support' },
+  { href: '/careers', label: 'Careers' },
+];
+
+const LEGAL = [
+  { href: '/privacy-policy', label: 'Privacy Policy' },
+  { href: '/shipping-policy', label: 'Shipping Policy' },
+  { href: '/return-policy', label: 'Return Policy' },
+  { href: '/cancellation-refund', label: 'Cancellation & Refund Policy' },
+  { href: '/warranty-policy', label: 'Warranty Policy' },
+  { href: '/terms-and-conditions', label: 'Terms & Conditions' },
+  { href: '/data-deletion', label: 'Data Deletion Request' },
+  { href: '/disclaimer', label: 'Disclaimer' },
+];
+
+const SOCIAL = [
+  { href: 'https://www.facebook.com/Goreviveofficial/', type: 'facebook', label: 'Facebook' },
+  { href: 'https://www.instagram.com/gorevive_official/', type: 'instagram', label: 'Instagram' },
+  { href: 'https://www.linkedin.com/company/gorevive-private-limited', type: 'linkedin', label: 'LinkedIn' },
+];
+
+const ADDRESS = ['Second Floor, D-161, Okhla Phase I,', 'Okhla Industrial Estate, New Delhi,', 'Delhi 110020'];
+const PHONE = { href: 'tel:01142758155', label: '011 4275 8155' };
+const EMAIL = { href: 'mailto:support@gorevive.in', label: 'support@gorevive.in' };
+
+const linkClass = 'text-[15px] text-gray-800 hover:text-g600';
+const headingClass = 'mb-1.5 text-[13px] font-semibold uppercase tracking-[0.08em] text-g600';
+
+function Socials() {
+  return (
+    <div className="flex gap-2">
+      {SOCIAL.map((s) => (
+        <a key={s.type} href={s.href} target="_blank" rel="noopener noreferrer"
+          className="flex h-[34px] items-center gap-1.5 rounded-full border border-[#D9DDD6] bg-white px-3.5 text-[13px] font-medium text-gray-700 hover:border-g500 hover:text-g600">
+          <Icon type={s.type} className="h-4 w-4" />
+          {s.label}
+          <span className="sr-only"> (GoRevive, opens in a new tab)</span>
+        </a>
+      ))}
+    </div>
+  );
+}
+
+/** Phones: one collapsible section (native <details>, no script needed). */
+function Fold({ title, children }) {
+  return (
+    <details className="group border-b border-[#E3E6E0]">
+      <summary className="flex h-[50px] cursor-pointer list-none items-center justify-between text-[14px] font-semibold text-gray-900 [&::-webkit-details-marker]:hidden">
+        {title}
+        <ChevronDown size={18} aria-hidden="true" className="text-gray-500 transition-transform group-open:rotate-180" />
+      </summary>
+      <div className="flex flex-col gap-3 pb-4">{children}</div>
+    </details>
+  );
+}
+
 export const Footer = async () => {
   const categories = await topCategories();
+  const products = [
+    ...categories.map((c) => ({ href: `/products?category=${encodeURIComponent(c)}`, label: `Pre-Owned ${c}` })),
+  ];
+  const year = new Date().getFullYear();
+  const plain = (items) => items.map((l) => (
+    <Link key={l.href + l.label} href={l.href} aria-label={l.aria} className="text-[14px] text-gray-700 hover:text-g600">{l.label}</Link>
+  ));
+
   return (
-    <footer className="bg-gray-800 text-white">
-      <div className="container mx-auto py-12 px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-8">
-          
-          <div className="space-y-4 col-span-2 md:col-span-1 lg:col-span-1">
-            <p className="text-2xl font-bold">GoRevive</p>
-            <p className="text-gray-400">
-              Your trusted partner for high-quality pre-owned IT assets.
-            </p>
-            <div className="space-y-2 text-gray-300 text-sm">
-                <p>Second Floor, D-161, Okhla Phase I, Okhla Industrial Estate</p>
-                <p>New Delhi, Delhi 110020</p>
-            </div>
-          </div>
-
-          {/* Product Categories */}
-          <div>
-            <h2 className="font-semibold tracking-wider uppercase text-base">Products</h2>
-            <ul className="mt-4 space-y-2">
-              {categories.map(category => (
-                <li key={category}>
-                  <Link href={`/products?category=${encodeURIComponent(category)}`} className="text-gray-400 hover:text-white transition-colors duration-200">
-                    Pre-Owned {category}
-                  </Link>
-                </li>
-              ))}
-              <li><Link href="/products" className="text-gray-400 hover:text-white font-semibold">View all products</Link></li>
-            </ul>
-          </div>
-          
-          {/* Quick Links */}
-          <div>
-            <h2 className="font-semibold tracking-wider uppercase text-base">Company</h2>
-            <ul className="mt-4 space-y-2">
-              <li><Link href="/about" aria-label="About Us: GoRevive company and team" className="text-gray-400 hover:text-white">About Us</Link></li>
-              <li><Link href="/products" className="text-gray-400 hover:text-white">Our Products</Link></li>
-              <li><Link href="/grading" className="text-gray-400 hover:text-white">Grading Parameters</Link></li>
-              <li><Link href="/support" className="text-gray-400 hover:text-white">Support</Link></li>
-              <li><Link href="/careers" className="text-gray-400 hover:text-white">Careers</Link></li>
-            </ul>
-          </div>
-
-          {/* Legal */}
-          <div>
-            <h2 className="font-semibold tracking-wider uppercase text-base">Legal</h2>
-            <ul className="mt-4 space-y-2">
-              <li><Link href="/privacy-policy" className="text-gray-400 hover:text-white">Privacy Policy</Link></li>
-              <li><CookieSettings /></li>
-              <li><Link href="/shipping-policy" className="text-gray-400 hover:text-white">Shipping Policy</Link></li>
-              <li><Link href="/return-policy" className="text-gray-400 hover:text-white">Return Policy</Link></li>
-              <li><Link href="/cancellation-refund" className="text-gray-400 hover:text-white">Cancellation & Refund Policy </Link></li>
-              <li><Link href="/warranty-policy" className="text-gray-400 hover:text-white">Warranty Policy </Link></li>
-              <li><Link href="/terms-and-conditions" className="text-gray-400 hover:text-white">Terms & Conditions</Link></li>
-              <li><Link href="/data-deletion" className="text-gray-400 hover:text-white">Data Deletion Request</Link></li>
-              <li><Link href="/disclaimer" className="text-gray-400 hover:text-white">Disclaimer</Link></li>
-            </ul>
-          </div>
-
-          {/* Support & Contact */}
-          <div>
-            <h2 className="font-semibold tracking-wider uppercase text-base">Support</h2>
-            <div className="mt-4 space-y-3 text-gray-300">
-                <p><strong>Phone:</strong> <a href="tel:01142758155" className="hover:text-white">011 4275 8155</a></p>
-                <p><strong>Email:</strong> <a href="mailto:support@gorevive.in" className="hover:text-white">support@gorevive.in</a></p>
-            </div>
-            <div className="flex space-x-4 mt-6">
-                <a href="https://www.facebook.com/Goreviveofficial/" target="_blank" rel="noopener noreferrer" className="text-gray-400 hover:text-white"><span className="sr-only">GoRevive on Facebook</span><Icon type="facebook" /></a>
-                <a href="https://www.instagram.com/gorevive_official/" target="_blank" rel="noopener noreferrer" className="text-gray-400 hover:text-white"><span className="sr-only">GoRevive on Instagram</span><Icon type="instagram" /></a>
-                <a href="https://www.linkedin.com/company/gorevive-private-limited" target="_blank" rel="noopener noreferrer" className="text-gray-400 hover:text-white"><span className="sr-only">GoRevive on LinkedIn</span><Icon type="linkedin" /></a>
-            </div>
-          </div>
-
+    <footer className="border-t border-[#E6E8E3] bg-[#F7F8F6] text-gray-900">
+      {/* Phones: short footer with collapsible sections */}
+      <div className="px-4 pb-2 pt-6 sm:hidden">
+        <SmartImage src={imageUrl('images/brand_logo.png')} alt="GoRevive" width={120} height={40} className="h-10 w-auto object-contain" />
+        <p className="mb-4 mt-2.5 text-[13px] leading-relaxed text-gray-600">Your trusted partner for high-quality pre-owned IT assets.</p>
+        <div className="mb-3 flex gap-2">
+          <a href={PHONE.href} className="flex h-[42px] flex-1 items-center justify-center gap-2 rounded-xl border border-[#D9DDD6] bg-white text-[12.5px] font-semibold">
+            <Phone size={16} className="text-g600" aria-hidden="true" />{PHONE.label}
+          </a>
+          <a href={EMAIL.href} className="flex h-[42px] flex-1 items-center justify-center gap-2 rounded-xl border border-[#D9DDD6] bg-white text-[12.5px] font-semibold">
+            <Mail size={16} className="text-g600" aria-hidden="true" />Email us
+          </a>
         </div>
+        <div className="border-t border-[#E3E6E0]">
+          <Fold title="Products">
+            {plain(products)}
+            <Link href="/products" className="text-[14px] font-semibold text-g600">View all products</Link>
+          </Fold>
+          <Fold title="Company">{plain(COMPANY)}</Fold>
+          <Fold title="Legal">{plain(LEGAL)}</Fold>
+          <Fold title="Visit us">
+            <address className="text-[14px] not-italic leading-relaxed text-gray-700">{ADDRESS.join(' ')}</address>
+            <a href={EMAIL.href} className="text-[14px] text-gray-700">{EMAIL.label}</a>
+          </Fold>
+        </div>
+        <div className="mt-4"><Socials /></div>
+      </div>
 
-        <div className="mt-8 border-t border-gray-700 pt-8 text-center text-gray-400">
-          <p>&copy; {new Date().getFullYear()} GoRevive Private Limited. All rights reserved.</p>
+      {/* Tablet and desktop */}
+      <div className="mx-auto hidden max-w-[1440px] px-6 pb-12 pt-12 sm:block lg:px-16">
+        <div className="grid grid-cols-2 gap-10 md:grid-cols-[1.5fr_1fr_1fr_1.1fr] lg:gap-14">
+          <div className="col-span-2 flex flex-col gap-5 md:col-span-1">
+            <SmartImage src={imageUrl('images/brand_logo.png')} alt="GoRevive" width={180} height={60} className="h-[60px] w-auto self-start object-contain" />
+            <p className="max-w-[340px] text-[15px] leading-relaxed text-gray-600">Your trusted partner for high-quality pre-owned IT assets.</p>
+            <div className="flex flex-col gap-3 text-[14px] text-gray-700">
+              <div className="flex items-start gap-2.5">
+                <MapPin size={18} className="mt-0.5 shrink-0 text-g500" aria-hidden="true" />
+                <address className="not-italic leading-normal">{ADDRESS.map((l) => <span key={l} className="block">{l}</span>)}</address>
+              </div>
+              <a href={PHONE.href} className="flex items-center gap-2.5 hover:text-g600"><Phone size={18} className="shrink-0 text-g500" aria-hidden="true" />{PHONE.label}</a>
+              <a href={EMAIL.href} className="flex items-center gap-2.5 hover:text-g600"><Mail size={18} className="shrink-0 text-g500" aria-hidden="true" />{EMAIL.label}</a>
+            </div>
+            <Socials />
+          </div>
+          <nav aria-label="Products" className="flex flex-col gap-3">
+            <h2 className={headingClass}>Products</h2>
+            {products.map((l) => <Link key={l.href} href={l.href} className={linkClass}>{l.label}</Link>)}
+            <Link href="/products" className="flex items-center gap-1.5 text-[15px] font-semibold text-g600">View all products <span aria-hidden="true">→</span></Link>
+          </nav>
+          <nav aria-label="Company" className="flex flex-col gap-3">
+            <h2 className={headingClass}>Company</h2>
+            {COMPANY.map((l) => <Link key={l.href + l.label} href={l.href} aria-label={l.aria} className={linkClass}>{l.label}</Link>)}
+          </nav>
+          <nav aria-label="Legal" className="flex flex-col gap-3">
+            <h2 className={headingClass}>Legal</h2>
+            {LEGAL.map((l) => <Link key={l.href} href={l.href} className={linkClass}>{l.label}</Link>)}
+          </nav>
+        </div>
+      </div>
+
+      {/* Both: copyright line (cookie settings appears once, here) */}
+      <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-16">
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-[#E3E6E0] py-5 text-[12.5px] text-gray-500 sm:text-[13px]">
+          <p>&copy; {year} GoRevive Private Limited. All rights reserved.</p>
+          <CookieSettings className="text-gray-500 underline-offset-2 hover:text-g600 hover:underline" />
         </div>
       </div>
     </footer>

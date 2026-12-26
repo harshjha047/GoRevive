@@ -36,8 +36,8 @@ export function BottomNav() {
     return (
         <>
             {/* Keeps the end of the page clear of the floating bar. Rendered
-                after the footer, so it uses the footer's colour (bg-gray-800). */}
-            <div aria-hidden="true" className="h-24 bg-gray-800 sm:hidden" />
+                after the footer, so it uses the footer's colour. */}
+            <div aria-hidden="true" className="h-24 bg-[#F7F8F6] sm:hidden" />
             <nav aria-label="Main"
                 className="sm:hidden fixed inset-x-0 z-40 flex justify-center pointer-events-none bottom-[calc(16px+env(safe-area-inset-bottom))]">
                 <ul className="pointer-events-auto flex items-center gap-1 p-1.5 rounded-full border border-white/70 bg-[#ECEEF1]/90 backdrop-blur-md shadow-[0_10px_30px_rgba(17,24,39,0.14)]">

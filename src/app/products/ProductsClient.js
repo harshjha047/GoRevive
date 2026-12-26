@@ -11,6 +11,7 @@ import { WorkloadHint } from '@/components/module/Products/Components/WorkloadHi
 import { ProductGrid } from '@/components/module/Products/Components/ProductGrid';
 import { CategoryStrip } from '@/components/module/Products/Components/CategoryStrip';
 import { BannerCarousel } from '@/components/module/Products/Components/BannerCarousel';
+import { useSearchEntrance } from '@/components/module/Products/Components/SearchEntrance';
 import { gradeColor, gradeLabel } from '@/components/module/Products/Components/ListingCard';
 import { useDashboard } from '@/components/utils/Context/DashboardContext';
 import { searchCandidates, parseSearch, rankMatches } from '@/lib/productSearch';
@@ -38,7 +39,10 @@ export default function ProductsClient({ initialProducts = [], initialBanners = 
     const pathname = usePathname();
     const [isMobileFiltersOpen, setIsMobileFiltersOpen] = useState(false);
     const [isMobileSortOpen, setIsMobileSortOpen] = useState(false);
-    const [view, setView] = useState('grid');
+    // Rows (photo, specs, price) by default on desktop; phones always use the grid.
+    const [view, setView] = useState('list');
+    // Set when the page was opened from the header search: shows a Close button.
+    const { close: closeSection } = useSearchEntrance();
 
     const filters = useMemo(() => ({
         category: searchParams.getAll('category'),
@@ -77,7 +81,9 @@ export default function ProductsClient({ initialProducts = [], initialBanners = 
 
     // Run the ranked search once. The grid and all facet counts share its eligible offers.
     const intent = useMemo(() => parseSearch(filters.search).intent, [filters.search]);
-    const results = useMemo(() => searchCandidates(products, filters.search), [products, filters.search]);
+    // Results update as you type, so the last word may still be half-typed:
+    // let it match the start of a word ("mac" finds MacBooks), as the suggestions do.
+    const results = useMemo(() => searchCandidates(products, filters.search, true), [products, filters.search]);
     const matchingProducts = useCallback((except) => {
         const facets = { ...filters, search: '' };
         return results.map(p => selectOffers(p, facets, except)).filter(Boolean);
@@ -140,7 +146,10 @@ export default function ProductsClient({ initialProducts = [], initialBanners = 
     return (
         <>
             <CategoryStrip categories={categoryTiles} active={filters.category} onPick={pickCategory} />
-            {!searching && <BannerCarousel initialBanners={initialBanners} />}
+            {/* Phones hide the offers while searching so results come first; desktop keeps them so the page doesn't jump while you type. */}
+            <div className={searching ? 'hidden lg:block' : undefined}>
+                <BannerCarousel initialBanners={initialBanners} />
+            </div>
 
             <div className="flex gap-5 items-start">
                 <FilterSidebar
@@ -166,6 +175,7 @@ export default function ProductsClient({ initialProducts = [], initialBanners = 
                         clearAllFilters={clearAllFilters}
                         view={view}
                         setView={setView}
+                        onClose={closeSection}
                     />
                     {process.env.NEXT_PUBLIC_WORKLOAD_HINTS === 'true' && searching && !loading &&
                         !results.length && products.length > 0 && (
